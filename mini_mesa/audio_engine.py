@@ -19,6 +19,8 @@ from .noise_reduction import (
 )
 from .settings import (
     CreativeEffectSettings,
+    EQ_PEAK_Q,
+    EQ_PRESETS,
     ProAudioSettings,
     RecordingSettings,
     ReverbSettings,
@@ -110,6 +112,18 @@ def _resolve_device_label(
     for label in available:
         if normalize(label).casefold() == requested_key:
             return label
+    m = re.search(r"\(([^)]+)\)$", requested)
+    if m:
+        suffix = m.group(1).casefold()
+        if "virtual" not in suffix and "cable" not in suffix and "point" not in suffix:
+            matches = [
+                label
+                for label in available
+                if (ml := re.search(r"\(([^)]+)\)$", label))
+                and ml.group(1).casefold() == suffix
+            ]
+            if len(matches) == 1:
+                return matches[0]
     raise KeyError(requested)
 
 
@@ -155,6 +169,34 @@ def _merge_mme_truncated_labels(
             continue
         complete = matches[0]
         devices[complete].extend(devices.pop(truncated))
+
+
+def _merge_hardware_parenthetical_labels(
+    devices: dict[str, list[tuple[int, str]]],
+) -> None:
+    """Merge WDM-KS endpoint labels into their WASAPI/DirectSound friendly name."""
+
+    for wdm_label in tuple(devices):
+        candidates = devices.get(wdm_label)
+        if candidates is None or not all(api == "Windows WDM-KS" for _id, api in candidates):
+            continue
+        m = re.search(r"\(([^)]+)\)$", wdm_label)
+        if not m:
+            continue
+        suffix = m.group(1).casefold()
+        if "virtual" in suffix or "cable" in suffix or "point" in suffix:
+            continue
+        matches = [
+            label
+            for label in devices
+            if label != wdm_label
+            and (ml := re.search(r"\(([^)]+)\)$", label))
+            and ml.group(1).casefold() == suffix
+        ]
+        if len(matches) != 1:
+            continue
+        target = matches[0]
+        devices[target].extend(devices.pop(wdm_label))
 
 
 class AudioDependencyError(RuntimeError):
@@ -291,45 +333,172 @@ class _MixedPitchProcessor:
 class _SmoothEqualizer:
     """Keep filter history alive and ramp gain changes over 20 milliseconds."""
 
-    def __init__(self, numpy_module, pedalboard_factory, filters):
+    def __init__(self, numpy_module, pedalboard_factory, filters, highpass_filter=None, lowpass_filter=None):
         self._np = numpy_module
         self._filters = tuple(filters)
         self._board = pedalboard_factory(filters)
-        self._gains = (0.0, 0.0, 0.0)
+        self._highpass_filter = highpass_filter
+        self._highpass_board = pedalboard_factory([highpass_filter]) if highpass_filter is not None else None
+        self._lowpass_filter = lowpass_filter
+        self._lowpass_board = pedalboard_factory([lowpass_filter]) if lowpass_filter is not None else None
+        self._gains = tuple(0.0 for _ in self._filters)
         self._target = self._gains
         self._remaining_seconds = 0.0
+        self._highpass_mix = 0.0
+        self._target_highpass_mix = 0.0
+        self._highpass_remaining_seconds = 0.0
+        self._lowpass_mix = 0.0
+        self._target_lowpass_mix = 0.0
+        self._lowpass_remaining_seconds = 0.0
+        self._preamp_db = 0.0
+        self._target_preamp_db = 0.0
+        self._preamp_remaining_seconds = 0.0
 
     def update(self, settings):
-        target = (
-            (settings.eq_low_db, settings.eq_mid_db, settings.eq_high_db)
-            if settings.eq_enabled else (0.0, 0.0, 0.0)
-        )
+        if settings.eq_enabled:
+            preset = getattr(settings, "eq_preset", "")
+            if (
+                preset in EQ_PRESETS
+                and preset != "Personalizado"
+                and getattr(settings, "eq_preamp_db", 0.0) == 0.0
+                and settings.eq_low_db == 0.0
+                and getattr(settings, "eq_clarity_db", 0.0) == 0.0
+                and settings.eq_mid_db == 0.0
+                and getattr(settings, "eq_presence_db", 0.0) == 0.0
+                and settings.eq_high_db == 0.0
+                and preset != "Padrão"
+            ):
+                p_preamp, p_hp, p_low, p_clarity, p_mid, p_presence, p_high = EQ_PRESETS[preset]
+                target_preamp = p_preamp
+                target = (p_low, p_clarity, p_mid, p_presence, p_high)
+                target_hp = 1.0 if p_hp else 0.0
+            else:
+                target_preamp = getattr(settings, "eq_preamp_db", 0.0)
+                if len(self._filters) == 5:
+                    target = (
+                        settings.eq_low_db,
+                        getattr(settings, "eq_clarity_db", 0.0),
+                        settings.eq_mid_db,
+                        getattr(settings, "eq_presence_db", 0.0),
+                        settings.eq_high_db,
+                    )
+                else:
+                    target = (settings.eq_low_db, settings.eq_mid_db, settings.eq_high_db)
+                target_hp = 1.0 if getattr(settings, "eq_highpass_enabled", False) else 0.0
+        else:
+            target_preamp = 0.0
+            target = tuple(0.0 for _ in self._filters)
+            target_hp = 1.0 if getattr(settings, "eq_highpass_enabled", False) else 0.0
+
+        target_lp = 1.0 if getattr(settings, "eq_dehiss_enabled", False) else 0.0
+
         if target != self._target:
             self._target = target
             self._remaining_seconds = 0.020
 
+        if target_preamp != self._target_preamp_db:
+            self._target_preamp_db = target_preamp
+            self._preamp_remaining_seconds = 0.020
+
+        if target_hp != self._target_highpass_mix:
+            self._target_highpass_mix = target_hp
+            self._highpass_remaining_seconds = 0.020
+
+        if target_lp != self._target_lowpass_mix:
+            self._target_lowpass_mix = target_lp
+            self._lowpass_remaining_seconds = 0.020
+
     def process(self, samples, sample_rate, **kwargs):
-        # Keep the plugin's preparation size constant during and after ramps.
-        kwargs = dict(kwargs, buffer_size=64)
+        current = samples
+        # 1. High-Pass Filter processing (with smooth 20 ms crossfade ramp)
+        if self._highpass_board is not None and (self._highpass_mix > 0.0 or self._highpass_remaining_seconds > 0.0):
+            hp_out = self._highpass_board.process(current, sample_rate, **kwargs)
+            if not self._highpass_remaining_seconds:
+                if self._highpass_mix >= 1.0:
+                    current = hp_out
+                elif self._highpass_mix <= 0.0:
+                    current = current
+                else:
+                    current = current * (1.0 - self._highpass_mix) + hp_out * self._highpass_mix
+            else:
+                output = self._np.empty_like(current)
+                for start in range(0, current.shape[-1], 64):
+                    end = min(start + 64, current.shape[-1])
+                    duration = (end - start) / sample_rate
+                    fraction = min(1.0, duration / self._highpass_remaining_seconds) if self._highpass_remaining_seconds else 1.0
+                    self._highpass_mix += (self._target_highpass_mix - self._highpass_mix) * fraction
+                    self._highpass_remaining_seconds = max(0.0, self._highpass_remaining_seconds - duration)
+                    output[..., start:end] = (
+                        current[..., start:end] * (1.0 - self._highpass_mix)
+                        + hp_out[..., start:end] * self._highpass_mix
+                    )
+                current = output
+
+        # 2. Preamp gain processing (with smooth 20 ms gain ramp)
+        if self._preamp_remaining_seconds > 0.0:
+            output = self._np.empty_like(current)
+            for start in range(0, current.shape[-1], 64):
+                end = min(start + 64, current.shape[-1])
+                duration = (end - start) / sample_rate
+                fraction = min(1.0, duration / self._preamp_remaining_seconds) if self._preamp_remaining_seconds else 1.0
+                self._preamp_db += (self._target_preamp_db - self._preamp_db) * fraction
+                self._preamp_remaining_seconds = max(0.0, self._preamp_remaining_seconds - duration)
+                linear = 10.0 ** (self._preamp_db / 20.0)
+                output[..., start:end] = current[..., start:end] * linear
+            current = output
+        elif self._preamp_db != 0.0:
+            linear = 10.0 ** (self._preamp_db / 20.0)
+            current = current * linear
+
+        # 3. Equalizer bands processing (with smooth 20 ms gain ramp)
         if not self._remaining_seconds:
-            return self._board.process(samples, sample_rate, **kwargs)
-        output = self._np.empty_like(samples)
-        for start in range(0, samples.shape[-1], 64):
-            end = min(start + 64, samples.shape[-1])
-            duration = (end - start) / sample_rate
-            fraction = min(1.0, duration / self._remaining_seconds) if self._remaining_seconds else 1.0
-            self._gains = tuple(
-                gain + (target - gain) * fraction
-                for gain, target in zip(self._gains, self._target)
-            )
-            for effect, gain in zip(self._filters, self._gains):
-                effect.gain_db = gain
-            self._remaining_seconds = max(0.0, self._remaining_seconds - duration)
-            block_options = dict(kwargs)
-            block_options["reset"] = bool(kwargs.get("reset", False)) and start == 0
-            output[..., start:end] = self._board.process(
-                samples[..., start:end], sample_rate, **block_options
-            )
+            if all(g == 0.0 for g in self._gains):
+                output = current
+            else:
+                output = self._board.process(current, sample_rate, **kwargs)
+        else:
+            output = self._np.empty_like(current)
+            for start in range(0, current.shape[-1], 64):
+                end = min(start + 64, current.shape[-1])
+                duration = (end - start) / sample_rate
+                fraction = min(1.0, duration / self._remaining_seconds) if self._remaining_seconds else 1.0
+                self._gains = tuple(
+                    gain + (target - gain) * fraction
+                    for gain, target in zip(self._gains, self._target)
+                )
+                for effect, gain in zip(self._filters, self._gains):
+                    effect.gain_db = gain
+                self._remaining_seconds = max(0.0, self._remaining_seconds - duration)
+                block_options = dict(kwargs, buffer_size=64)
+                block_options["reset"] = bool(kwargs.get("reset", False)) and start == 0
+                output[..., start:end] = self._board.process(
+                    current[..., start:end], sample_rate, **block_options
+                )
+
+        # 4. Low-Pass Filter processing (De-hiss / teto suave a 12 kHz with smooth 20 ms crossfade ramp)
+        if self._lowpass_board is not None and (self._lowpass_mix > 0.0 or self._lowpass_remaining_seconds > 0.0):
+            lp_out = self._lowpass_board.process(output, sample_rate, **kwargs)
+            if not self._lowpass_remaining_seconds:
+                if self._lowpass_mix >= 1.0:
+                    output = lp_out
+                elif self._lowpass_mix <= 0.0:
+                    output = output
+                else:
+                    output = output * (1.0 - self._lowpass_mix) + lp_out * self._lowpass_mix
+            else:
+                ramped_lp = self._np.empty_like(output)
+                for start in range(0, output.shape[-1], 64):
+                    end = min(start + 64, output.shape[-1])
+                    duration = (end - start) / sample_rate
+                    fraction = min(1.0, duration / self._lowpass_remaining_seconds) if self._lowpass_remaining_seconds else 1.0
+                    self._lowpass_mix += (self._target_lowpass_mix - self._lowpass_mix) * fraction
+                    self._lowpass_remaining_seconds = max(0.0, self._lowpass_remaining_seconds - duration)
+                    ramped_lp[..., start:end] = (
+                        output[..., start:end] * (1.0 - self._lowpass_mix)
+                        + lp_out[..., start:end] * self._lowpass_mix
+                    )
+                output = ramped_lp
+
         return output
 
 
@@ -348,8 +517,16 @@ class _EffectChain:
         before_eq_effects=(),
     ) -> None:
         self._np = numpy_module
+        eq_plugins = ()
+        if equalizer is not None:
+            if getattr(equalizer, "_highpass_filter", None) is not None:
+                eq_plugins += (equalizer._highpass_filter,)
+            if getattr(equalizer, "_filters", None) is not None:
+                eq_plugins += tuple(equalizer._filters)
+            if getattr(equalizer, "_lowpass_filter", None) is not None:
+                eq_plugins += (equalizer._lowpass_filter,)
         self._plugins = tuple((*pre_effects, *style_effects, *before_eq_effects,
-                               *(equalizer._filters if equalizer else ()), *post_effects))
+                               *eq_plugins, *post_effects))
         self._before_eq = pedalboard_factory(before_eq_effects) if before_eq_effects else None
         self._equalizer = equalizer
         self._pre = pedalboard_factory(pre_effects) if pre_effects else None
@@ -779,6 +956,8 @@ class AudioBackend(Protocol):
 
     def update_monitor(self, monitor_output: str | None) -> None: ...
 
+    def recover_monitor(self, preferred_label: str | None = None) -> str | None: ...
+
     def update_noise_reduction(self, enabled: bool, level_percent: int = 100) -> None: ...
 
     def update_spatial(self, settings: SpatialSettings) -> None: ...
@@ -845,11 +1024,19 @@ class PedalboardBackend:
         self._Reverb = Reverb
         self._reverb = None
         self._effects = None
-        self._equalizer = _SmoothEqualizer(np, Pedalboard, [
-            LowShelfFilter(cutoff_frequency_hz=150.0, gain_db=0.0),
-            PeakFilter(cutoff_frequency_hz=2500.0, gain_db=0.0, q=1.0),
-            HighShelfFilter(cutoff_frequency_hz=6000.0, gain_db=0.0),
-        ])
+        self._equalizer = _SmoothEqualizer(
+            np,
+            Pedalboard,
+            [
+                LowShelfFilter(cutoff_frequency_hz=150.0, gain_db=0.0),
+                PeakFilter(cutoff_frequency_hz=450.0, gain_db=0.0, q=EQ_PEAK_Q),
+                PeakFilter(cutoff_frequency_hz=1500.0, gain_db=0.0, q=EQ_PEAK_Q),
+                PeakFilter(cutoff_frequency_hz=3200.0, gain_db=0.0, q=EQ_PEAK_Q),
+                HighShelfFilter(cutoff_frequency_hz=8000.0, gain_db=0.0),
+            ],
+            highpass_filter=HighpassFilter(cutoff_frequency_hz=80.0),
+            lowpass_filter=LowpassFilter(cutoff_frequency_hz=12000.0),
+        )
         self._pitch_shifter: _StreamingPitchShifter | None = None
         self._sample_rate = 48_000.0
         self._realtime_transform = _RealtimeTransform(
@@ -878,6 +1065,9 @@ class PedalboardBackend:
         self._input_level = 0.0
         self._microphone_volume = 1.0
         self._process_volume = 1.0
+        self._current_input_label: str | None = None
+        self._current_output_label: str | None = None
+        self._current_monitor_label: str | None = None
 
     def input_devices(self) -> Sequence[str]:
         self._refresh_devices()
@@ -934,6 +1124,8 @@ class PedalboardBackend:
 
         _merge_mme_truncated_labels(input_ids)
         _merge_mme_truncated_labels(output_ids)
+        _merge_hardware_parenthetical_labels(input_ids)
+        _merge_hardware_parenthetical_labels(output_ids)
 
         for candidates in input_ids.values():
             candidates.sort(key=lambda candidate: _HOST_API_RANKS.get(candidate[1], 99))
@@ -1077,6 +1269,15 @@ class PedalboardBackend:
                             playback_process_source=playback_process_source,
                             playback_processor=self.process_local_playback_audio,
                         )
+                        self._sample_rate = sample_rate
+                        self._soundboard.set_sample_rate(round(sample_rate))
+                        self._reverb = reverb
+                        with self._processing_lock:
+                            self._replace_noise_reducer()
+                            self._replace_pitch_shifter()
+                            self._rebuild_effects_chain()
+                            self._spatializer = HRTFSpatializer(sample_rate)
+                            self._spatializer.update(self._spatial_settings)
                         # Construction alone does not prove that a Windows host
                         # API can start the endpoint. Validate every route so an
                         # unusable WASAPI/WDM candidate falls through to the next
@@ -1092,16 +1293,10 @@ class PedalboardBackend:
                         last_error = exc
                         continue
 
-                    self._sample_rate = sample_rate
-                    self._soundboard.set_sample_rate(round(sample_rate))
-                    self._reverb = reverb
-                    with self._processing_lock:
-                        self._replace_noise_reducer()
-                        self._replace_pitch_shifter()
-                        self._rebuild_effects_chain()
-                        self._spatializer = HRTFSpatializer(sample_rate)
-                        self._spatializer.update(self._spatial_settings)
                     self._active_stream = stream
+                    self._current_input_label = input_device
+                    self._current_output_label = output_device
+                    self._current_monitor_label = monitor_output
                     return stream
             except Exception as exc:
                 last_error = exc
@@ -1225,7 +1420,34 @@ class PedalboardBackend:
             self._input_level = min(
                 1.0, float(self._np.sqrt(self._np.mean(mono_input * mono_input)))
             )
-            mono_input = mono_input * getattr(self, "_microphone_volume", 1.0)
+            mic_volume = getattr(self, "_microphone_volume", 1.0)
+            if mic_volume != 1.0:
+                mono_input = mono_input * mic_volume
+                if mic_volume > 1.0:
+                    abs_val = self._np.abs(mono_input)
+                    threshold = 0.75
+                    over = abs_val > threshold
+                    if self._np.any(over):
+                        scale = 1.0 - threshold
+                        normalized_over = (abs_val[over] - threshold) / scale
+                        saturated = threshold + scale * self._np.tanh(normalized_over) * 0.98
+                        mono_input = mono_input.copy()
+                        mono_input[over] = self._np.sign(mono_input[over]) * saturated
+            if self._noise_reducer is not None:
+                clean_input = self._noise_reducer.process(mono_input)
+                level = getattr(self, "_noise_reduction_level", 1.0)
+                dry_delay = getattr(self, "_noise_dry_delay", None)
+                if dry_delay is None:
+                    dry_delay = StreamingNoiseReducer(
+                        lambda frame: frame.copy(),
+                        initial_delay_frames=RNNOISE_DRY_ALIGNMENT_SAMPLES,
+                    )
+                    self._noise_dry_delay = dry_delay
+                dry_input = dry_delay.process(mono_input)
+                if level < 1.0:
+                    mono_input = dry_input * (1.0 - level) + clean_input * level
+                else:
+                    mono_input = clean_input
             soundboard_audio = None
             soundboard_duck = 1.0
             soundboard = getattr(self, "_soundboard", None)
@@ -1247,21 +1469,6 @@ class PedalboardBackend:
                 self._effects_monitor_audio = self._apply_playback_effects(
                     soundboard_audio * soundboard_duck
                 )
-            if self._noise_reducer is not None:
-                clean_input = self._noise_reducer.process(mono_input)
-                level = getattr(self, "_noise_reduction_level", 1.0)
-                dry_delay = getattr(self, "_noise_dry_delay", None)
-                if dry_delay is None:
-                    dry_delay = StreamingNoiseReducer(
-                        lambda frame: frame.copy(),
-                        initial_delay_frames=RNNOISE_DRY_ALIGNMENT_SAMPLES,
-                    )
-                    self._noise_dry_delay = dry_delay
-                dry_input = dry_delay.process(mono_input)
-                if level < 1.0:
-                    mono_input = dry_input * (1.0 - level) + clean_input * level
-                else:
-                    mono_input = clean_input
             pitch_shifter = getattr(self, "_pitch_shifter", None)
             if pitch_shifter is not None:
                 mono_input = pitch_shifter.process(mono_input)
@@ -1300,6 +1507,16 @@ class PedalboardBackend:
                 stereo = limited.T if limited.ndim == 2 else self._np.column_stack(
                     (limited, limited)
                 )
+                abs_stereo = self._np.abs(stereo)
+                final_thresh = 0.92
+                final_over = abs_stereo > final_thresh
+                if self._np.any(final_over):
+                    scale = 1.0 - final_thresh
+                    norm = (abs_stereo[final_over] - final_thresh) / scale
+                    sat_val = final_thresh + scale * self._np.tanh(norm) * 0.98
+                    stereo = stereo.copy()
+                    stereo[final_over] = self._np.sign(stereo[final_over]) * sat_val
+                stereo = self._np.clip(stereo, -1.0, 1.0)
         available = min(frames, stereo.shape[0])
         output[:available, :] = stereo[:available, :2]
         return output
@@ -1330,8 +1547,16 @@ class PedalboardBackend:
             self._pro_audio_settings = settings
             self._equalizer.update(settings)
             other_settings = replace(
-                settings, eq_enabled=previous.eq_enabled,
-                eq_low_db=previous.eq_low_db, eq_mid_db=previous.eq_mid_db,
+                settings,
+                eq_enabled=previous.eq_enabled,
+                eq_highpass_enabled=previous.eq_highpass_enabled,
+                eq_dehiss_enabled=previous.eq_dehiss_enabled,
+                eq_preset=previous.eq_preset,
+                eq_preamp_db=previous.eq_preamp_db,
+                eq_low_db=previous.eq_low_db,
+                eq_clarity_db=previous.eq_clarity_db,
+                eq_mid_db=previous.eq_mid_db,
+                eq_presence_db=previous.eq_presence_db,
                 eq_high_db=previous.eq_high_db,
             )
             if self._effects is None or other_settings != previous:
@@ -1899,6 +2124,7 @@ class PedalboardBackend:
                     samplerate=self._sample_rate,
                 )
                 stream.replace_monitor(output_id, channels)
+                self._current_monitor_label = resolved_monitor
                 return
             except Exception as exc:
                 last_error = exc
@@ -1907,6 +2133,140 @@ class PedalboardBackend:
         raise RuntimeError(
             f"Não foi possível abrir o retorno '{monitor_output}'.{details}"
         )
+
+    def recover_monitor(
+        self,
+        preferred_label: str | None = None,
+        *,
+        fallback_default: bool = True,
+    ) -> str | None:
+        """Attempt to restore the monitor stream using preferred_label or system default.
+
+        Returns the device label if successfully reconnected, or None.
+        """
+        stream = self._active_stream
+        if stream is None:
+            return None
+
+        self._refresh_devices()
+
+        # 1. Try preferred_label if it is available
+        target = preferred_label or self._current_monitor_label
+        if target:
+            try:
+                resolved_monitor = _resolve_device_label(
+                    target,
+                    self._output_ids,
+                    output=True,
+                )
+                candidates = sorted(
+                    (
+                        c
+                        for c in self._output_ids[resolved_monitor]
+                        if c[1] in _MONITOR_API_RANKS
+                    ),
+                    key=lambda c: _MONITOR_API_RANKS[c[1]],
+                )
+                for output_id, _api in candidates:
+                    try:
+                        info = self._sd.query_devices(output_id)
+                        channels = min(2, int(info["max_output_channels"]))
+                        self._sd.check_output_settings(
+                            device=output_id,
+                            channels=channels,
+                            dtype="float32",
+                            samplerate=self._sample_rate,
+                        )
+                        stream.replace_monitor(output_id, channels)
+                        self._current_monitor_label = resolved_monitor
+                        return resolved_monitor
+                    except Exception:
+                        pass
+            except KeyError:
+                pass
+
+        if not fallback_default:
+            return None
+
+        # 2. Try Windows system default output device
+        try:
+            default_info = self._sd.query_devices(kind="output")
+            default_name = default_info.get("name", "") if isinstance(default_info, dict) else getattr(default_info, "name", "")
+            if default_name:
+                default_label = _normalize_output_device_label(default_name)
+                primary_label = getattr(self, "_current_output_label", None)
+                if (
+                    default_label in self._output_ids
+                    and (primary_label is None or default_label != primary_label)
+                ):
+                    candidates = sorted(
+                        (
+                            c
+                            for c in self._output_ids[default_label]
+                            if c[1] in _MONITOR_API_RANKS
+                        ),
+                        key=lambda c: _MONITOR_API_RANKS[c[1]],
+                    )
+                    for output_id, _api in candidates:
+                        try:
+                            info = self._sd.query_devices(output_id)
+                            channels = min(2, int(info["max_output_channels"]))
+                            self._sd.check_output_settings(
+                                device=output_id,
+                                channels=channels,
+                                dtype="float32",
+                                samplerate=self._sample_rate,
+                            )
+                            stream.replace_monitor(output_id, channels)
+                            self._current_monitor_label = default_label
+                            return default_label
+                        except Exception:
+                            pass
+        except Exception:
+            pass
+
+        # 3. Try similar/matching device if preferred_label has keywords
+        if target:
+            keywords = [
+                w.casefold()
+                for w in target.replace("(", " ").replace(")", " ").replace("-", " ").split()
+                if len(w) >= 3 and w.casefold() not in (
+                    "alto", "falantes", "fones", "fone", "ouvido", "ouvidos", "audio",
+                    "high", "definition", "dispositivo", "driver", "realtek", "usb"
+                )
+            ]
+            primary_label = getattr(self, "_current_output_label", None)
+            if keywords:
+                for candidate_label in self._output_ids:
+                    if primary_label and candidate_label == primary_label:
+                        continue
+                    c_lower = candidate_label.casefold()
+                    if any(kw in c_lower for kw in keywords):
+                        candidates = sorted(
+                            (
+                                c
+                                for c in self._output_ids[candidate_label]
+                                if c[1] in _MONITOR_API_RANKS
+                            ),
+                            key=lambda c: _MONITOR_API_RANKS[c[1]],
+                        )
+                        for output_id, _api in candidates:
+                            try:
+                                info = self._sd.query_devices(output_id)
+                                channels = min(2, int(info["max_output_channels"]))
+                                self._sd.check_output_settings(
+                                    device=output_id,
+                                    channels=channels,
+                                    dtype="float32",
+                                    samplerate=self._sample_rate,
+                                )
+                                stream.replace_monitor(output_id, channels)
+                                self._current_monitor_label = candidate_label
+                                return candidate_label
+                            except Exception:
+                                pass
+
+        return None
 
     def stream_statistics(self) -> dict[str, object]:
         """Counters of the running mesa, or of the last one when it is stopped."""
@@ -1952,6 +2312,7 @@ class _BufferedAudioOutput:
         drop_when_busy: bool = False,
         host_managed_blocksize: bool = False,
         latency: str | float = "low",
+        max_blocks: int = 6,
     ) -> None:
         self._sd = sounddevice
         self._block_size = block_size
@@ -1962,9 +2323,9 @@ class _BufferedAudioOutput:
         self._chunks = deque()
         self._head_offset = 0
         self._queued_frames = 0
-        # Six blocks (64 ms at 512 frames) absorb a missed or doubled microphone block
-        # while the drift controller below brings the level back, instead of dropping audio.
-        self._max_queued_frames = self._block_size * 6
+        # Ten blocks (~106 ms at 512 frames) absorb transient scheduler delays and
+        # clock jitter without dropping audio or growing perceptible latency.
+        self._max_queued_frames = self._block_size * max_blocks
         self._queue_lock = threading.Lock()
         self._prefilled = threading.Event()
         self._last_sample = self._np_zeros(output_channels)
@@ -2032,6 +2393,8 @@ class _BufferedAudioOutput:
         with self._queue_lock:
             if _status:
                 self._needs_crossfade = True
+            if self._underrun and self._queued_frames < self._block_size * 2:
+                return
             ratio = self._drift_ratio()
             if ratio == 1.0:
                 self._phase = 0.0
@@ -2229,7 +2592,7 @@ class _MultiOutputSoundDeviceStream:
                         peak_limit=None if index == 0 else 0.95,
                         drop_when_busy=index > 0,
                         host_managed_blocksize=index > 0,
-                        latency="low" if index == 0 else 0.02,
+                        latency=0.02,
                     )
                 )
             self._primary_output = self._outputs[0]
@@ -2273,12 +2636,38 @@ class _MultiOutputSoundDeviceStream:
                 and not self._stop_event.wait(0.1)
             ):
                 pass
+            if not self._stop_event.is_set() and self._error is None:
+                if not self._input.active:
+                    self._error = RuntimeError(
+                        "O microfone de entrada foi desconectado ou parou de responder."
+                    )
+                elif not self._primary_output.stream.active:
+                    self._error = RuntimeError(
+                        "A saída de transmissão (cabo virtual) foi desconectada ou parou de responder."
+                    )
         finally:
             self._close_streams()
             with self._lifecycle_lock:
                 self._disposed = True
         if self._error is not None:
             raise RuntimeError(str(self._error)) from self._error
+
+    @property
+    def is_monitor_active(self) -> bool:
+        with self._outputs_lock:
+            if self._monitor_output is None:
+                return True
+            try:
+                return bool(self._monitor_output.stream.active)
+            except Exception:
+                return False
+
+    @property
+    def is_input_active(self) -> bool:
+        try:
+            return bool(self._input.active)
+        except Exception:
+            return False
 
     def close(self) -> None:
         self._stop_event.set()
@@ -2348,9 +2737,18 @@ class _MultiOutputSoundDeviceStream:
             recorder.push(rec_block)
 
         with self._outputs_lock:
-            monitor_audio = processed
-            if not self._monitor_voice and self._effects_processor is not None:
-                monitor_audio = self._effects_processor()
+            if self._monitor_voice:
+                monitor_audio = processed
+            else:
+                effects_audio = (
+                    self._effects_processor()
+                    if self._effects_processor is not None
+                    else None
+                )
+                if effects_audio is not None:
+                    monitor_audio = effects_audio
+                else:
+                    monitor_audio = processed * 0.0
             if playback_audio is not None:
                 if self._playback_processor is not None:
                     playback_audio = self._playback_processor(playback_audio)
@@ -2637,9 +3035,9 @@ class AudioEngine:
         if (
             isinstance(microphone, bool)
             or not isinstance(microphone, (int, float))
-            or not 0.0 <= float(microphone) <= 4.0
+            or not 0.0 <= float(microphone) <= 8.0
         ):
-            raise ValueError("O volume do microfone deve estar entre 0 e 100 por cento.")
+            raise ValueError("O volume do microfone deve estar entre 0 e 200 por cento.")
         if (
             isinstance(processes, bool)
             or not isinstance(processes, (int, float))
@@ -2768,7 +3166,13 @@ class AudioEngine:
             self._thread = thread
             thread.start()
 
-    def update_monitor(self, monitor_output: str | None, *, effects_output: str | None = None) -> None:
+    def update_monitor(
+        self,
+        monitor_output: str | None,
+        *,
+        effects_output: str | None = None,
+        force: bool = False,
+    ) -> None:
         monitor_output = monitor_output.strip() if monitor_output else None
         with self._lock:
             if self._stream is None:
@@ -2783,15 +3187,55 @@ class AudioEngine:
                 raise ValueError(
                     "O retorno não pode usar o mesmo dispositivo de entrada."
                 )
-            if monitor_output == self._monitor_output and effects_output == self._effects_output:
+            if not force and monitor_output == self._monitor_output and effects_output == self._effects_output:
                 return
             previous_output = self._monitor_output or self._effects_output
-            if local_output != previous_output:
+            if force or local_output != previous_output:
                 self._backend.update_monitor(local_output)
             if effects_output is not None:
                 self._stream.set_monitor_voice(monitor_output is not None)
             self._monitor_output = monitor_output
             self._effects_output = effects_output
+
+    @property
+    def is_monitor_active(self) -> bool:
+        with self._lock:
+            if self._stream is None:
+                return False
+            checker = getattr(self._stream, "is_monitor_active", None)
+            if checker is not None:
+                return bool(checker)
+            return True
+
+    @property
+    def is_input_active(self) -> bool:
+        with self._lock:
+            if self._stream is None:
+                return False
+            checker = getattr(self._stream, "is_input_active", None)
+            if checker is not None:
+                return bool(checker)
+            return True
+
+    def recover_monitor(self) -> str | None:
+        with self._lock:
+            if self._stream is None:
+                return None
+            target = self._monitor_output or self._effects_output
+            recover_func = getattr(self._backend, "recover_monitor", None)
+            if recover_func is None:
+                return None
+            new_label = recover_func(target)
+            if new_label is not None:
+                had_voice = self._monitor_output is not None
+                if had_voice:
+                    self._monitor_output = new_label
+                if self._effects_output is not None:
+                    self._effects_output = new_label
+                if hasattr(self._stream, "set_monitor_voice"):
+                    self._stream.set_monitor_voice(had_voice)
+                return new_label
+            return None
 
     def update_noise_reduction(self, enabled: bool, level_percent: int = 100) -> None:
         if not isinstance(enabled, bool):

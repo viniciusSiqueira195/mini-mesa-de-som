@@ -48,6 +48,8 @@ class FakeStream:
         self.closed = threading.Event()
         self.started = threading.Event()
         self.run_error = run_error
+        self.is_monitor_active = True
+        self.is_input_active = True
 
     def run(self) -> None:
         self.started.set()
@@ -154,6 +156,10 @@ class FakeBackend:
 
     def update_monitor(self, monitor_output: str | None) -> None:
         self.updated_monitors.append(monitor_output)
+
+    def recover_monitor(self, preferred_label: str | None = None) -> str | None:
+        self.recovered_calls = getattr(self, "recovered_calls", 0) + 1
+        return getattr(self, "next_recover_result", preferred_label)
 
     def update_noise_reduction(self, enabled: bool) -> None:
         self.noise_reduction_enabled = enabled
@@ -1898,3 +1904,92 @@ class EffectsOnlyMonitoringTests(unittest.TestCase):
         engine = AudioEngine(FakeBackend())
         with self.assertRaisesRegex(ValueError, "diferente da saída virtual"):
             engine.start("FIFINE AM8", "CABLE Input", effects_output="CABLE Input")
+
+    def test_unexpected_input_disconnect_raises_runtime_error(self) -> None:
+        sounddevice = FakeSoundDevice()
+        stream = _MultiOutputSoundDeviceStream(
+            sounddevice=sounddevice,
+            input_id=1,
+            outputs=[(2, 2)],
+            sample_rate=48000,
+            input_channels=1,
+            block_size=512,
+            processor=lambda indata, frames: np.zeros((frames, 2), dtype=np.float32),
+        )
+        thread = threading.Thread(target=stream.run)
+        thread.start()
+        self.assertTrue(stream._input.started.wait(timeout=1.0))
+        stream._input.active = False
+        thread.join(timeout=1.0)
+        self.assertFalse(thread.is_alive())
+        self.assertIsNotNone(stream._error)
+        self.assertIn("microfone de entrada foi desconectado", str(stream._error))
+
+    def test_unexpected_primary_output_disconnect_raises_runtime_error(self) -> None:
+        sounddevice = FakeSoundDevice()
+        stream = _MultiOutputSoundDeviceStream(
+            sounddevice=sounddevice,
+            input_id=1,
+            outputs=[(2, 2)],
+            sample_rate=48000,
+            input_channels=1,
+            block_size=512,
+            processor=lambda indata, frames: np.zeros((frames, 2), dtype=np.float32),
+        )
+        thread = threading.Thread(target=stream.run)
+        thread.start()
+        self.assertTrue(stream._primary_output.stream.started.wait(timeout=1.0))
+        stream._primary_output.stream.active = False
+        thread.join(timeout=1.0)
+        self.assertFalse(thread.is_alive())
+        self.assertIsNotNone(stream._error)
+        self.assertIn("cabo virtual", str(stream._error))
+
+    def test_monitor_disconnect_updates_is_monitor_active_without_aborting_run(self) -> None:
+        sounddevice = FakeSoundDevice()
+        stream = _MultiOutputSoundDeviceStream(
+            sounddevice=sounddevice,
+            input_id=1,
+            outputs=[(2, 2), (3, 2)],
+            sample_rate=48000,
+            input_channels=1,
+            block_size=512,
+            processor=lambda indata, frames: np.zeros((frames, 2), dtype=np.float32),
+        )
+        thread = threading.Thread(target=stream.run)
+        thread.start()
+        self.assertTrue(stream._monitor_output.stream.started.wait(timeout=1.0))
+        self.assertTrue(stream.is_monitor_active)
+        stream._monitor_output.stream.active = False
+        time.sleep(0.15)
+        self.assertTrue(thread.is_alive())
+        self.assertFalse(stream.is_monitor_active)
+        stream.close()
+        thread.join(timeout=1.0)
+
+    def test_audio_engine_recover_monitor_delegates_to_backend(self) -> None:
+        backend = FakeBackend()
+        backend.next_recover_result = "Fones Wireless"
+        engine = AudioEngine(backend)
+        engine.start("FIFINE AM8", "CABLE Input", monitor_output="Fones", effects_output="Fones")
+        try:
+            self.assertEqual(engine._monitor_output, "Fones")
+            recovered = engine.recover_monitor()
+            self.assertEqual(recovered, "Fones Wireless")
+            self.assertEqual(engine._monitor_output, "Fones Wireless")
+            self.assertEqual(engine._effects_output, "Fones Wireless")
+        finally:
+            engine.stop()
+
+    def test_audio_engine_update_monitor_force_flag(self) -> None:
+        backend = FakeBackend()
+        engine = AudioEngine(backend)
+        engine.start("FIFINE AM8", "CABLE Input", monitor_output="Fones")
+        try:
+            self.assertEqual(backend.updated_monitors, [])
+            engine.update_monitor("Fones")
+            self.assertEqual(backend.updated_monitors, [])
+            engine.update_monitor("Fones", force=True)
+            self.assertEqual(backend.updated_monitors, ["Fones"])
+        finally:
+            engine.stop()

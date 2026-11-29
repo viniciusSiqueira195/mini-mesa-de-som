@@ -1,4 +1,5 @@
 from dataclasses import replace
+import gc
 from pathlib import Path
 import tempfile
 import unittest
@@ -28,8 +29,12 @@ class AccessibilityFeatureTests(unittest.TestCase):
             self.frame = ui.MainFrame(self.engine, self.store)
 
     def tearDown(self):
-        self.frame.Destroy()
+        if hasattr(self, "frame") and self.frame:
+            self.frame.Destroy()
+            self.frame = None
         self.app.ProcessPendingEvents()
+        self.app.Yield(True)
+        gc.collect()
         self.directory.cleanup()
 
     def test_level_announces_only_after_stable_category_change(self):
@@ -156,7 +161,7 @@ class AccessibilityFeatureTests(unittest.TestCase):
                 self.assertEqual(control.GetName(), expected)
         self.assertEqual(
             self.frame.voice_compatibility.GetName(),
-            "Ativar modo de compatibilidade (reduz cortes e aumenta o atraso)",
+            "Modo de compatibilidade",
         )
         self.assertEqual(self.frame.notebook.GetLabel(), "Guias da mesa de som")
         self.assertEqual(

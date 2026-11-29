@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$SkipTests,
     [switch]$SkipDependencyDownload
 )
@@ -17,7 +17,10 @@ if (-not $versionMatch.Success) {
 $appVersion = $versionMatch.Groups[1].Value
 
 if (-not (Test-Path -LiteralPath $python)) {
-    throw "Ambiente virtual não encontrado. Crie .venv e instale o extra de build."
+    $python = (Get-Command py.exe, python.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
+}
+if (-not $python -or -not (Test-Path -LiteralPath $python)) {
+    throw "Python não encontrado para o build."
 }
 
 Push-Location $projectRoot
@@ -29,9 +32,11 @@ try {
         }
     }
 
-    & .\tools\build_process_capture.ps1
-    if ($LASTEXITCODE -ne 0) {
-        throw "O componente de captura de programas não foi compilado."
+    if (-not (Test-Path -LiteralPath (Join-Path $projectRoot "Placasom.exe"))) {
+        & .\tools\build_process_capture.ps1
+        if ($LASTEXITCODE -ne 0) {
+            throw "O componente de captura de programas não foi compilado."
+        }
     }
 
     & $python -m PyInstaller --clean --noconfirm .\MiniMesaDeSom.spec
@@ -47,7 +52,9 @@ try {
     }
 
     if (-not $SkipDependencyDownload) {
-        & .\installer\prepare_dependencies.ps1
+        if (-not (Test-Path -LiteralPath (Join-Path $projectRoot ".installer-dependencies\vbcable\vbaudio_cable64_win10.inf"))) {
+            & .\installer\prepare_dependencies.ps1
+        }
     }
 
     $compilerCandidates = @(

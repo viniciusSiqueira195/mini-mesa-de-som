@@ -1,3 +1,4 @@
+import gc
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -43,8 +44,12 @@ class PersonalSoundPanelTests(unittest.TestCase):
             return ui.MainFrame(self.engine, self.store)
 
     def tearDown(self):
-        self.frame.Destroy()
+        if hasattr(self, "frame") and self.frame:
+            self.frame.Destroy()
+            self.frame = None
         self.app.ProcessPendingEvents()
+        self.app.Yield(True)
+        gc.collect()
         self.directory.cleanup()
 
     def file_dialog(self, path=None, result=None):

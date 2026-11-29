@@ -1,5 +1,78 @@
 # Histórico de versões
 
+## 1.4.0 — 2026-11-26
+
+Esta versão traz o novo equalizador estúdio de 5 bandas dedicado para voz, controle de
+pré-amplificação com transição suave, suporte completo a predefinições de equalização
+personalizadas salvas no disco, filtros passa-alta e passa-baixa integrados, ampliação do
+volume do microfone e dos programas de até 200% com aviso modal acessível a partir de 105%,
+reconexão automática e recuperação inteligente de fones de ouvido e migração dinâmica para
+headsets sem fio (cabo para wireless) sem interromper a transmissão e melhorias gerais de
+acessibilidade com leitura de valores em decibéis e porcentagens.
+
+### Reconexão automática e recuperação de fones e retorno de áudio
+
+- **Detecção e recuperação inteligente de retorno**: resolve o problema de congelamento/silêncio
+  quando o fone de ouvido é desconectado e reconectado. O motor detecta automaticamente a inatividade
+  do dispositivo e restabelece a rota sem interromper a transmissão do microfone no cabo virtual.
+- **Suporte dinâmico a fones sem fio (cabo para wireless)**: ao desconectar o cabo e ligar um headset
+  sem fio (USB/Bluetooth), a mesa migra automaticamente a rota para o novo dispositivo padrão ativo do
+  Windows ou por correspondência de modelo, sem necessidade de desativar e reativar a mesa.
+- **Atualização de dispositivos a quente**: o botão "Atualizar dispositivos" (F5) agora permanece
+  habilitado mesmo com a mesa em execução, permitindo detectar novos periféricos conectados e alternar
+  o retorno em tempo real.
+- **Avisos de acessibilidade fidedignos**: quando o retorno é desconectado, o leitor de tela (NVDA)
+  é informado imediatamente ("Mesa ativa (Retorno desconectado - aguardando fone...)"), e anuncia o
+  restabelecimento assim que o fone volta a tocar.
+- **Encerramento seguro e transparente em perda de microfone**: se o microfone físico for desplugado
+  inesperadamente durante o uso, a mesa notifica o usuário de forma fidedigna, atualizando o estado
+  da interface para evitar falsas indicações de que a transmissão continua ativa.
+
+### Controles de volume até 200% e janela de aviso de saturação
+
+- Controles deslizantes de volume para o microfone e para os programas com ajuste de 0% a 200%,
+  permitindo ganho extra tanto na voz quanto nos programas transmitidos.
+- Navegação pelo teclado em passos precisos de 5% pelas setas direcionais e 25% pelo Page Up / Page Down.
+- Leitura direta em porcentagem nos leitores de tela (ex.: "100 por cento", "105 por cento") em vez de valores brutos.
+- Janela modal de aviso acessível disparada automaticamente ao atingir 105% de volume:
+  - **Volume dos programas**: alerta que o áudio padrão do computador já opera em 100% e que o aumento excessivo
+    pode gerar distorção, saturação (estouro de áudio), estalos, cortes e riscos à audição.
+  - **Volume do microfone**: esclarece que o ajuste acima de 100% oferece ganho extra projetado especialmente para
+    microfones fracos ou com captação baixa que necessitam de reforço.
+- Duas caixas de seleção independentes ("Deixar no volume 100" e "Aumentar o volume ... (estou ciente e salvar no disco)")
+  que iniciam desmarcadas por padrão, garantindo que o usuário escolha conscientemente a ação.
+- Navegação exclusiva entre as opções pelas setas direcionais, marcação pela barra de espaço e tecla Tab
+  para ir diretamente ao botão Confirmar (sem atalhos mnemônicos como Alt+C para leitura mais limpa no NVDA).
+- Instrução concisa e direta para leitores de tela: "Setas para navegar, Espaço para marcar, Tab para confirmar."
+- Gravação permanente da preferência de ciência no disco (`preferences.json`), liberando o controle até 200%
+  em sessões futuras sem reexibir o aviso.
+
+### Equalizador estúdio de 5 bandas e pré-amplificação
+
+- Cinco bandas de frequência paramétricas dedicadas à clareza e presença vocal: Graves e
+  Corpo (150 Hz), Clareza / Anti-Lata (450 Hz), Proximidade (1,5 kHz), Articulação e Presença
+  (3,2 kHz) e Brilho e Ar (8 kHz), ajustáveis de -16 dB a +16 dB.
+- Controle de Pré-amplificação de Ganho (-16 dB a +16 dB) com rampa suave de transição de
+  20 ms para evitar cliques ou estalos ao alternar níveis.
+- Filtro passa-alta anti-vibração (80 Hz) e filtro passa-baixa anti-chiado suave (12 kHz)
+  integrados à seção do equalizador.
+
+### Predefinições de equalização de fábrica e personalizadas
+
+- Predefinições de fábrica prontas para uso: Voz de Estúdio, Microfone Fraco / Clareza,
+  Voz Encorpada / Rádio, Voz Suave, Anti-Ruído / Ambiente Ruidoso e Padrão plano (0 dB).
+- Suporte a criar, salvar e excluir predefinições personalizadas diretamente na interface,
+  com gravação instantânea e permanente no arquivo de preferências do disco.
+- Ao selecionar uma predefinição salva, a interface esconde os controles deslizantes para
+  uma navegação mais limpa e oferece botão rápido para exclusão. Para editar, basta alternar
+  para Personalizado.
+
+### Acessibilidade aprimorada
+
+- Leitores de tela (NVDA, JAWS e Narrador do Windows) agora anunciam os valores em decibéis
+  formatados (ex.: "+3 dB", "menos 2 dB", "0 dB") diretamente nas barras deslizantes de equalização
+  e valores em porcentagem nas barras deslizantes de volume.
+
 ## 1.3.0 — 2026-10-24
 
 Esta versão traz atalhos globais para mutar o microfone e ativar a mesa, mostra o

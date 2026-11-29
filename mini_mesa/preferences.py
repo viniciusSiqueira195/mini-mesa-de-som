@@ -4,7 +4,7 @@ import json
 import math
 import os
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .settings import (
@@ -72,6 +72,30 @@ def _page_names(value: object) -> tuple[str, ...]:
     )
 
 
+def _custom_eq_presets(
+    value: object,
+) -> dict[str, tuple[float, bool, float, float, float, float, float]]:
+    if not isinstance(value, dict):
+        return {}
+    presets: dict[str, tuple[float, bool, float, float, float, float, float]] = {}
+    for name, spec in value.items():
+        if not isinstance(name, str) or not name.strip():
+            continue
+        if isinstance(spec, (list, tuple)) and len(spec) == 7:
+            try:
+                preamp = max(-16.0, min(16.0, float(spec[0])))
+                hp = bool(spec[1])
+                low = max(-16.0, min(16.0, float(spec[2])))
+                clarity = max(-16.0, min(16.0, float(spec[3])))
+                mid = max(-16.0, min(16.0, float(spec[4])))
+                presence = max(-16.0, min(16.0, float(spec[5])))
+                high = max(-16.0, min(16.0, float(spec[6])))
+                presets[name.strip()] = (preamp, hp, low, clarity, mid, presence, high)
+            except (ValueError, TypeError):
+                continue
+    return presets
+
+
 @dataclass(frozen=True, slots=True)
 class AppPreferences:
     welcome_shown: bool = False
@@ -81,6 +105,8 @@ class AppPreferences:
     transmitted_processes: tuple[int, ...] = ()
     microphone_volume_percent: int = 100
     process_volume_percent: int = 100
+    process_volume_warning_shown: bool = False
+    microphone_volume_warning_shown: bool = False
     monitor_enabled: bool = False
     monitor_device: str = ""
     reverb_enabled: bool = True
@@ -108,9 +134,18 @@ class AppPreferences:
     roger_beep_enabled: bool = False
     compressor_enabled: bool = False
     eq_enabled: bool = False
+    eq_highpass_enabled: bool = False
+    eq_dehiss_enabled: bool = True
+    eq_preset: str = "Padrão"
+    eq_preamp_db: float = 0.0
     eq_low_db: float = 0.0
+    eq_clarity_db: float = 0.0
     eq_mid_db: float = 0.0
+    eq_presence_db: float = 0.0
     eq_high_db: float = 0.0
+    custom_eq_presets: dict[str, tuple[float, bool, float, float, float, float, float]] = field(
+        default_factory=dict
+    )
     noise_gate_enabled: bool = False
     deesser_enabled: bool = False
     expander_enabled: bool = False
@@ -187,7 +222,7 @@ class AppPreferences:
 
         def float_db_value(name: str, default: float) -> float:
             val = data.get(name, default)
-            if isinstance(val, bool) or not isinstance(val, (int, float)) or not -12.0 <= float(val) <= 12.0:
+            if isinstance(val, bool) or not isinstance(val, (int, float)) or not -16.0 <= float(val) <= 16.0:
                 return default
             return float(val)
 
@@ -278,9 +313,9 @@ class AppPreferences:
 
         def microphone_volume_value() -> int:
             value = data.get("microphone_volume_percent", 100)
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 200:
                 return 100
-            return min(value, 100)
+            return value
 
         def process_volume_value() -> int:
             value = data.get("process_volume_percent", 100)
@@ -353,6 +388,14 @@ class AppPreferences:
             transmitted_processes=transmitted_processes,
             microphone_volume_percent=microphone_volume,
             process_volume_percent=process_volume,
+            process_volume_warning_shown=bool_value(
+                "process_volume_warning_shown",
+                process_volume > 100,
+            ),
+            microphone_volume_warning_shown=bool_value(
+                "microphone_volume_warning_shown",
+                microphone_volume > 100,
+            ),
             monitor_enabled=bool_value(
                 "monitor_enabled", defaults.monitor_enabled
             ),
@@ -393,9 +436,16 @@ class AppPreferences:
             ),
             compressor_enabled=bool_value("compressor_enabled", defaults.compressor_enabled),
             eq_enabled=bool_value("eq_enabled", defaults.eq_enabled),
+            eq_highpass_enabled=bool_value("eq_highpass_enabled", defaults.eq_highpass_enabled),
+            eq_dehiss_enabled=bool_value("eq_dehiss_enabled", defaults.eq_dehiss_enabled),
+            eq_preset=text_value("eq_preset", defaults.eq_preset),
+            eq_preamp_db=float_db_value("eq_preamp_db", defaults.eq_preamp_db),
             eq_low_db=float_db_value("eq_low_db", defaults.eq_low_db),
+            eq_clarity_db=float_db_value("eq_clarity_db", defaults.eq_clarity_db),
             eq_mid_db=float_db_value("eq_mid_db", defaults.eq_mid_db),
+            eq_presence_db=float_db_value("eq_presence_db", defaults.eq_presence_db),
             eq_high_db=float_db_value("eq_high_db", defaults.eq_high_db),
+            custom_eq_presets=_custom_eq_presets(data.get("custom_eq_presets")),
             noise_gate_enabled=bool_value(
                 "noise_gate_enabled", defaults.noise_gate_enabled
             ),

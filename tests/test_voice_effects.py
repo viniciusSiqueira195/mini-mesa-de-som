@@ -5,6 +5,7 @@ import unittest
 from mini_mesa.preferences import AppPreferences
 from mini_mesa.settings import (
     CreativeEffectSettings,
+    EQ_PRESETS,
     ProAudioSettings,
     VALID_AMBIENCES,
     VALID_CREATIVE_PRESETS,
@@ -104,45 +105,141 @@ class CreativeEffectSettingsTests(unittest.TestCase):
 
 
 class ProAudioSettingsTests(unittest.TestCase):
-    def test_defaults(self) -> None:
+    def test_pro_audio_defaults(self) -> None:
         settings = ProAudioSettings()
         self.assertFalse(settings.compressor_enabled)
-        self.assertFalse(settings.eq_enabled)
-        self.assertEqual(settings.eq_low_db, 0.0)
-        self.assertEqual(settings.eq_mid_db, 0.0)
-        self.assertEqual(settings.eq_high_db, 0.0)
-
-    def test_custom_eq_values(self) -> None:
-        settings = ProAudioSettings(
-            compressor_enabled=True,
-            eq_enabled=True,
-            eq_low_db=3.0,
-            eq_mid_db=-2.0,
-            eq_high_db=4.5,
-        )
-        self.assertTrue(settings.compressor_enabled)
-        self.assertTrue(settings.eq_enabled)
-        self.assertEqual(settings.eq_low_db, 3.0)
-        self.assertEqual(settings.eq_mid_db, -2.0)
-        self.assertEqual(settings.eq_high_db, 4.5)
-
-    def test_eq_range_validation(self) -> None:
-        with self.assertRaises(ValueError):
-            ProAudioSettings(eq_low_db=15.0)
+        self.assertFalse(settings.noise_gate_enabled)
+        self.assertFalse(settings.deesser_enabled)
+        self.assertFalse(settings.expander_enabled)
+        self.assertFalse(settings.auto_gain_enabled)
+        self.assertFalse(settings.plosive_filter_enabled)
 
     def test_microphone_processors_accept_boolean_toggles(self) -> None:
         settings = ProAudioSettings(
+            compressor_enabled=True,
             noise_gate_enabled=True,
             deesser_enabled=True,
             expander_enabled=True,
             auto_gain_enabled=True,
             plosive_filter_enabled=True,
         )
+        self.assertTrue(settings.compressor_enabled)
         self.assertTrue(settings.noise_gate_enabled)
         self.assertTrue(settings.deesser_enabled)
         self.assertTrue(settings.expander_enabled)
         self.assertTrue(settings.auto_gain_enabled)
         self.assertTrue(settings.plosive_filter_enabled)
+
+    def test_microphone_processors_reject_non_boolean_values(self) -> None:
+        for field_name in (
+            "compressor_enabled",
+            "noise_gate_enabled",
+            "deesser_enabled",
+            "expander_enabled",
+            "auto_gain_enabled",
+            "plosive_filter_enabled",
+        ):
+            with self.assertRaises(TypeError):
+                ProAudioSettings(**{field_name: "sim"})  # type: ignore[arg-type]
+
+
+class EqualizerSettingsTests(unittest.TestCase):
+    """Unit tests specifically covering equalization settings and presets validation."""
+
+    def test_defaults(self) -> None:
+        settings = ProAudioSettings()
+        self.assertFalse(settings.eq_enabled)
+        self.assertFalse(settings.eq_highpass_enabled)
+        self.assertFalse(settings.eq_dehiss_enabled)
+        self.assertEqual(settings.eq_preset, "Padrão")
+        self.assertEqual(settings.eq_preamp_db, 0.0)
+        self.assertEqual(settings.eq_low_db, 0.0)
+        self.assertEqual(settings.eq_clarity_db, 0.0)
+        self.assertEqual(settings.eq_mid_db, 0.0)
+        self.assertEqual(settings.eq_presence_db, 0.0)
+        self.assertEqual(settings.eq_high_db, 0.0)
+
+    def test_custom_eq_values(self) -> None:
+        settings = ProAudioSettings(
+            eq_enabled=True,
+            eq_highpass_enabled=True,
+            eq_dehiss_enabled=True,
+            eq_preset="Voz Encorpada (Rádio)",
+            eq_preamp_db=2.5,
+            eq_low_db=3.0,
+            eq_clarity_db=-2.0,
+            eq_mid_db=0.0,
+            eq_presence_db=1.0,
+            eq_high_db=1.0,
+        )
+        self.assertTrue(settings.eq_enabled)
+        self.assertTrue(settings.eq_highpass_enabled)
+        self.assertTrue(settings.eq_dehiss_enabled)
+        self.assertEqual(settings.eq_preset, "Voz Encorpada (Rádio)")
+        self.assertEqual(settings.eq_preamp_db, 2.5)
+        self.assertEqual(settings.eq_low_db, 3.0)
+        self.assertEqual(settings.eq_clarity_db, -2.0)
+        self.assertEqual(settings.eq_mid_db, 0.0)
+        self.assertEqual(settings.eq_presence_db, 1.0)
+        self.assertEqual(settings.eq_high_db, 1.0)
+
+    def test_eq_presets_values(self) -> None:
+        self.assertEqual(EQ_PRESETS["Padrão"], (0.0, False, 0.0, 0.0, 0.0, 0.0, 0.0))
+        self.assertEqual(
+            EQ_PRESETS["Voz de Estúdio"], (1.5, True, 4.0, -2.5, 2.0, 3.5, 2.5)
+        )
+        self.assertEqual(
+            EQ_PRESETS["Microfone Fraco / Clareza"], (2.5, True, 1.5, -3.0, 2.0, 3.5, 2.0)
+        )
+        self.assertEqual(
+            EQ_PRESETS["Voz Encorpada / Rádio"], (1.0, True, 5.0, -3.0, 1.5, 2.5, 0.5)
+        )
+        self.assertEqual(EQ_PRESETS["Voz Suave"], (1.5, True, 3.5, -1.0, -1.5, -2.5, -4.5))
+        self.assertEqual(
+            EQ_PRESETS["Anti-Ruído / Ambiente Ruidoso"], (2.0, True, -2.0, -4.0, 3.5, 4.0, -5.5)
+        )
+        self.assertEqual(
+            EQ_PRESETS["Voz de Estúdio (Profissional)"], EQ_PRESETS["Voz de Estúdio"]
+        )
+        self.assertEqual(
+            EQ_PRESETS["Voz Encorpada (Rádio)"], EQ_PRESETS["Voz Encorpada / Rádio"]
+        )
+
+    def test_eq_range_validation(self) -> None:
+        for band in (
+            "eq_preamp_db",
+            "eq_low_db",
+            "eq_clarity_db",
+            "eq_mid_db",
+            "eq_presence_db",
+            "eq_high_db",
+        ):
+            with self.assertRaises(ValueError):
+                ProAudioSettings(**{band: 17.0})
+            with self.assertRaises(ValueError):
+                ProAudioSettings(**{band: -17.0})
+            with self.assertRaises(TypeError):
+                ProAudioSettings(**{band: "5.0"})
+            settings_min = ProAudioSettings(**{band: -16.0})
+            settings_max = ProAudioSettings(**{band: 16.0})
+            self.assertEqual(getattr(settings_min, band), -16.0)
+            self.assertEqual(getattr(settings_max, band), 16.0)
+
+    def test_eq_enabled_must_be_boolean(self) -> None:
+        with self.assertRaises(TypeError):
+            ProAudioSettings(eq_enabled="yes")  # type: ignore[arg-type]
+
+    def test_highpass_must_be_boolean(self) -> None:
+        with self.assertRaises(TypeError):
+            ProAudioSettings(eq_highpass_enabled="yes")  # type: ignore[arg-type]
+
+    def test_dehiss_must_be_boolean(self) -> None:
+        with self.assertRaises(TypeError):
+            ProAudioSettings(eq_dehiss_enabled="yes")  # type: ignore[arg-type]
+
+    def test_preset_must_be_string(self) -> None:
+        with self.assertRaises(TypeError):
+            ProAudioSettings(eq_preset=123)  # type: ignore[arg-type]
 
 
 class PreferencesVoiceTests(unittest.TestCase):
@@ -159,9 +256,13 @@ class PreferencesVoiceTests(unittest.TestCase):
             "delay_level_percent": 60,
             "compressor_enabled": True,
             "eq_enabled": True,
-            "eq_low_db": 4.0,
-            "eq_mid_db": -1.0,
-            "eq_high_db": 5.0,
+            "eq_highpass_enabled": True,
+            "eq_preset": "Microfone Fraco / Clareza",
+            "eq_low_db": 1.0,
+            "eq_clarity_db": -3.0,
+            "eq_mid_db": 0.0,
+            "eq_presence_db": 3.0,
+            "eq_high_db": 2.0,
         }
         prefs = AppPreferences.from_dict(raw)
         self.assertTrue(prefs.voice_enabled)
@@ -175,9 +276,13 @@ class PreferencesVoiceTests(unittest.TestCase):
         self.assertEqual(prefs.delay_level_percent, 60)
         self.assertTrue(prefs.compressor_enabled)
         self.assertTrue(prefs.eq_enabled)
-        self.assertEqual(prefs.eq_low_db, 4.0)
-        self.assertEqual(prefs.eq_mid_db, -1.0)
-        self.assertEqual(prefs.eq_high_db, 5.0)
+        self.assertTrue(prefs.eq_highpass_enabled)
+        self.assertEqual(prefs.eq_preset, "Microfone Fraco / Clareza")
+        self.assertEqual(prefs.eq_low_db, 1.0)
+        self.assertEqual(prefs.eq_clarity_db, -3.0)
+        self.assertEqual(prefs.eq_mid_db, 0.0)
+        self.assertEqual(prefs.eq_presence_db, 3.0)
+        self.assertEqual(prefs.eq_high_db, 2.0)
 
     def test_voice_preferences_fallback_on_invalid(self) -> None:
         raw = {

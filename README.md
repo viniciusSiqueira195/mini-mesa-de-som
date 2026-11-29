@@ -11,15 +11,16 @@ um cabo de áudio virtual usado pelo Discord, TeamTalk, WhatsApp ou outro progra
 
 ## Versão atual
 
-A versão **1.3.0** acrescenta atalhos globais para mutar e desmutar o microfone e para
-ativar e desativar a mesa, que funcionam com a Mini Mesa minimizada. O TeamTalk passa
-a aparecer na lista de programas da transmissão. Os estalos que alguns usuários
-ouviam pelo cabo virtual foram tratados, e o diagnóstico ganhou estatísticas do áudio.
-Ela inclui também as correções da captura de programas e o ganho maior do microfone.
+A versão **1.4.0** introduz o novo equalizador estúdio de 5 bandas dedicado para voz,
+pré-amplificação de ganho com transição suave, suporte a predefinições de equalização
+salvas no disco, ampliação dos volumes do microfone e dos programas de até 200% com
+aviso modal acessível a partir de 105%, reconexão automática e recuperação inteligente de
+fones de ouvido com migração dinâmica de cabo para wireless sem reiniciar a mesa, além de
+leitura de valores em decibéis e porcentagens.
 
 ## Instalação rápida
 
-Baixe `MiniMesaDeSom-Setup-1.3.0.exe` na página da
+Baixe `MiniMesaDeSom-Setup-1.4.0.exe` na página da
 [versão mais recente](https://github.com/viniciusSiqueira195/mini-mesa-de-som/releases/latest)
 e execute o instalador. Ele pode instalar opcionalmente o VB-CABLE oficial,
 necessário para enviar o áudio processado ao TeamTalk, Discord ou outro programa.
@@ -42,7 +43,8 @@ entradas reconhecidas pelo Windows podem ser selecionadas diretamente.
 - Interface nativa acessível com NVDA e operação completa pelo teclado.
 - Seleção independente do microfone, cabo virtual e dispositivo de retorno.
 - Seleção de um ou mais programas para transmitir junto com o microfone.
-- Volume do microfone de 0% a 100%, com ganho de até 4x, e volume dos programas de 0% a 200%.
+- Volume do microfone e volume dos programas ajustáveis de 0% a 200%, com passos de 5%, leitura em porcentagem no leitor de tela e aviso modal com caixas de seleção a 105%.
+- Equalizador estúdio de 5 bandas dedicado para voz (-16 dB a +16 dB), pré-amplificação de ganho, filtros passa-alta e passa-baixa, com predefinições de fábrica e personalizadas salvas no disco.
 - Reverb ajustado por um único controle simples de 0 a 100.
 - Modificador de voz com presets de pitch e harmonização.
 - Efeitos criativos, modulações, ambientes e controles de intensidade com
@@ -55,6 +57,8 @@ entradas reconhecidas pelo Windows podem ser selecionadas diretamente.
 - Áudio espacial binaural 3D por coordenadas X, Y e Z, com movimento automático.
 - Reverb e redução de ruído utilizáveis separadamente ou em conjunto.
 - Retorno local experimental, mantido aberto para testes e contribuições.
+- Reconexão automática e recuperação inteligente de fones: se o fone for desplugado ou alternado do cabo para o wireless, a mesa recupera a rota ou migra para o dispositivo padrão automaticamente sem reiniciar a mesa nem derrubar a transmissão.
+- Atualização de dispositivos a quente com o atalho F5 disponível mesmo com a mesa em execução.
 - Minimização para a bandeja, com notificação explicativa, sem interromper o áudio.
 - Preferências persistentes em JSON com recuperação de configuração inválida.
 - Verificação automática de novas versões pelo GitHub, com download acessível e
@@ -166,7 +170,7 @@ Depois execute:
 O script roda os testes, empacota o programa com PyInstaller, executa um autoteste
 do executável sem o Python de desenvolvimento no PATH e baixa os pacotes
 oficiais do VB-CABLE e AudioDeviceCmdlets com verificação SHA-256 e gera
-`installer-output\MiniMesaDeSom-Setup-1.3.0.exe`. O aplicativo é empacotado em
+`installer-output\MiniMesaDeSom-Setup-1.4.0.exe`. O aplicativo é empacotado em
 uma pasta interna para dar mais estabilidade às bibliotecas nativas de áudio;
 para o usuário, a entrega continua sendo um único instalador.
 

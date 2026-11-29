@@ -241,14 +241,35 @@ class CreativeEffectSettings:
         return 0.10 + (0.40 * (self.delay_level_percent / 100.0))
 
 
+EQ_PEAK_Q: float = 1.2
+
+EQ_PRESETS: dict[str, tuple[float, bool, float, float, float, float, float]] = {
+    "Padrão": (0.0, False, 0.0, 0.0, 0.0, 0.0, 0.0),
+    "Voz de Estúdio": (1.5, True, 4.0, -2.5, 2.0, 3.5, 2.5),
+    "Microfone Fraco / Clareza": (2.5, True, 1.5, -3.0, 2.0, 3.5, 2.0),
+    "Voz Encorpada / Rádio": (1.0, True, 5.0, -3.0, 1.5, 2.5, 0.5),
+    "Voz Suave": (1.5, True, 3.5, -1.0, -1.5, -2.5, -4.5),
+    "Anti-Ruído / Ambiente Ruidoso": (2.0, True, -2.0, -4.0, 3.5, 4.0, -5.5),
+}
+# Aliases para compatibilidade retroativa
+EQ_PRESETS["Voz de Estúdio (Profissional)"] = EQ_PRESETS["Voz de Estúdio"]
+EQ_PRESETS["Voz Encorpada (Rádio)"] = EQ_PRESETS["Voz Encorpada / Rádio"]
+
+
 @dataclass(frozen=True, slots=True)
 class ProAudioSettings:
-    """Settings for broadcast dynamic compressor and 3-band equalizer."""
+    """Settings for broadcast dynamic compressor and studio voice equalizer."""
 
     compressor_enabled: bool = False
     eq_enabled: bool = False
+    eq_highpass_enabled: bool = False
+    eq_dehiss_enabled: bool = False
+    eq_preset: str = "Padrão"
+    eq_preamp_db: float = 0.0
     eq_low_db: float = 0.0
+    eq_clarity_db: float = 0.0
     eq_mid_db: float = 0.0
+    eq_presence_db: float = 0.0
     eq_high_db: float = 0.0
     noise_gate_enabled: bool = False
     deesser_enabled: bool = False
@@ -261,6 +282,12 @@ class ProAudioSettings:
             raise TypeError("Estado do compressor deve ser verdadeiro ou falso")
         if not isinstance(self.eq_enabled, bool):
             raise TypeError("Estado do equalizador deve ser verdadeiro ou falso")
+        if not isinstance(self.eq_highpass_enabled, bool):
+            raise TypeError("Estado do filtro anti-vibração deve ser verdadeiro ou falso")
+        if not isinstance(self.eq_dehiss_enabled, bool):
+            raise TypeError("Estado do filtro anti-chiado deve ser verdadeiro ou falso")
+        if not isinstance(self.eq_preset, str):
+            raise TypeError("Nome da predefinição do equalizador deve ser um texto")
         for name, value in (
             ("noise gate", self.noise_gate_enabled),
             ("de-esser", self.deesser_enabled),
@@ -271,14 +298,17 @@ class ProAudioSettings:
             if not isinstance(value, bool):
                 raise TypeError(f"Estado de {name} deve ser verdadeiro ou falso")
         for name, value in (
-            ("Graves (Low)", self.eq_low_db),
-            ("Médios (Mid)", self.eq_mid_db),
-            ("Agudos (High)", self.eq_high_db),
+            ("Pré-amplificação / Ganho do equalizador", self.eq_preamp_db),
+            ("Graves e Corpo (150 Hz)", self.eq_low_db),
+            ("Clareza / Anti-Lata (450 Hz)", self.eq_clarity_db),
+            ("Proximidade (1,5 kHz)", self.eq_mid_db),
+            ("Articulação e Presença (3,2 kHz)", self.eq_presence_db),
+            ("Brilho e Ar (8 kHz)", self.eq_high_db),
         ):
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise TypeError(f"Ajuste de {name} deve ser um número")
-            if not -12.0 <= float(value) <= 12.0:
-                raise ValueError(f"Ajuste de {name} deve estar entre -12.0 e 12.0 dB")
+            if not -16.0 <= float(value) <= 16.0:
+                raise ValueError(f"Ajuste de {name} deve estar entre -16.0 e 16.0 dB")
 
 
 @dataclass(frozen=True, slots=True)

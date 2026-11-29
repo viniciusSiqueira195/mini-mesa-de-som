@@ -37,7 +37,7 @@ class _FakeControl:
     def GetSelection(self) -> int:
         return self.selection
 
-    def Enable(self, enabled: bool) -> None:
+    def Enable(self, enabled: bool = True) -> None:
         self.enabled = enabled
 
 
@@ -325,6 +325,67 @@ class HelpContentTests(unittest.TestCase):
 
         self.assertIn("documentação completa não foi encontrada", help_text)
         self.assertIn("github.com", help_text)
+
+
+class MonitorRecoveryUiTests(unittest.TestCase):
+    def test_routing_controls_keeps_refresh_button_enabled_while_running(self) -> None:
+        frame = Mock()
+        frame.input_choice = _FakeControl()
+        frame.output_choice = _FakeControl()
+        frame.monitor_checkbox = _FakeControl()
+        frame.monitor_choice = _FakeControl()
+        frame.refresh_button = _FakeControl()
+        frame.process_list = _FakeControl()
+        frame.refresh_processes_button = _FakeControl()
+        frame.noise_reduction_checkbox = _FakeControl()
+
+        ui.MainFrame._set_routing_controls_enabled(frame, False)
+
+        self.assertFalse(frame.input_choice.enabled)
+        self.assertFalse(frame.output_choice.enabled)
+        self.assertTrue(frame.refresh_button.enabled)
+
+    def test_level_timer_detects_monitor_lost_and_updates_status(self) -> None:
+        frame = Mock()
+        frame.engine = Mock(is_running=True, input_level=0.1, is_monitor_active=False)
+        frame.input_level_status = Mock()
+        frame._last_level_state = ""
+        frame._pending_level_state = ""
+        frame._pending_level_count = 0
+        frame._monitor_lost = False
+        frame.status = Mock()
+
+        with patch("wx.Accessible.NotifyEvent"):
+            ui.MainFrame._on_level_timer(frame, None)
+
+        self.assertTrue(frame._monitor_lost)
+        frame.status.ChangeValue.assert_called_with(
+            "Mesa ativa (Retorno desconectado - aguardando fone...)"
+        )
+        frame.SetStatusText.assert_called_with(
+            "Retorno desconectado. Aguardando fone ou reconexão..."
+        )
+        frame._trigger_monitor_recovery.assert_called_once()
+
+    def test_on_monitor_recovery_finished_updates_ui_and_preferences(self) -> None:
+        frame = Mock()
+        frame.engine = Mock(is_running=True)
+        frame._monitor_lost = True
+        frame.preferences = Mock()
+        frame.monitor_choice = Mock()
+        frame.status = Mock()
+
+        with patch("wx.Accessible.NotifyEvent"):
+            ui.MainFrame._on_monitor_recovery_finished(frame, "Fones Wireless")
+
+        self.assertFalse(frame._monitor_lost)
+        frame._refresh_devices.assert_called_once()
+        frame.monitor_choice.SetStringSelection.assert_called_once_with("Fones Wireless")
+        self.assertEqual(frame.preferences.monitor_device, "Fones Wireless")
+        frame._save_preferences.assert_called_once()
+        frame._show_running_state.assert_called_once()
+        frame.SetStatusText.assert_called_once_with("Retorno restabelecido em: Fones Wireless")
+
 
 if __name__ == "__main__":
     unittest.main()
