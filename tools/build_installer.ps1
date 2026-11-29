@@ -17,10 +17,7 @@ if (-not $versionMatch.Success) {
 $appVersion = $versionMatch.Groups[1].Value
 
 if (-not (Test-Path -LiteralPath $python)) {
-    $python = (Get-Command py.exe, python.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
-}
-if (-not $python -or -not (Test-Path -LiteralPath $python)) {
-    throw "Python não encontrado para o build."
+    throw "Ambiente virtual não encontrado em $python. Crie o .venv do projeto antes de buildar (python -m venv .venv) e instale as dependências."
 }
 
 Push-Location $projectRoot

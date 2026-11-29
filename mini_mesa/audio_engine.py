@@ -452,10 +452,7 @@ class _SmoothEqualizer:
 
         # 3. Equalizer bands processing (with smooth 20 ms gain ramp)
         if not self._remaining_seconds:
-            if all(g == 0.0 for g in self._gains):
-                output = current
-            else:
-                output = self._board.process(current, sample_rate, **kwargs)
+            output = self._board.process(current, sample_rate, **kwargs)
         else:
             output = self._np.empty_like(current)
             for start in range(0, current.shape[-1], 64):
@@ -3035,7 +3032,7 @@ class AudioEngine:
         if (
             isinstance(microphone, bool)
             or not isinstance(microphone, (int, float))
-            or not 0.0 <= float(microphone) <= 8.0
+            or not 0.0 <= float(microphone) <= 2.0
         ):
             raise ValueError("O volume do microfone deve estar entre 0 e 200 por cento.")
         if (

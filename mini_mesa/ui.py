@@ -3503,7 +3503,7 @@ class MainFrame(wx.Frame):
         val = self.microphone_volume.GetValue()
         if getattr(self, "_microphone_volume_confirmed", False):
             return
-        if val == 105:
+        if val > 100:
             dlg = VolumeWarningDialog(
                 self,
                 title="Aviso de volume do microfone",
@@ -3534,7 +3534,7 @@ class MainFrame(wx.Frame):
         val = self.process_volume.GetValue()
         if getattr(self, "_process_volume_confirmed", False):
             return
-        if val == 105:
+        if val > 100:
             dlg = VolumeWarningDialog(
                 self,
                 title="Aviso de volume dos programas",
