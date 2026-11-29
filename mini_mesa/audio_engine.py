@@ -3097,7 +3097,7 @@ class AudioEngine:
         if (
             isinstance(microphone, bool)
             or not isinstance(microphone, (int, float))
-            or not 0.0 <= float(microphone) <= 2.0
+            or not 0.0 <= float(microphone) <= 8.0
         ):
             raise ValueError("O volume do microfone deve estar entre 0 e 200 por cento.")
         if (

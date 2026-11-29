@@ -1348,15 +1348,15 @@ class PedalboardProcessingTests(unittest.TestCase):
 
 
 class AudioEngineTests(unittest.TestCase):
-    def test_microphone_volume_accepts_two_times_gain(self) -> None:
+    def test_microphone_volume_accepts_eight_times_gain(self) -> None:
         backend = FakeBackend()
         engine = AudioEngine(backend)
 
-        engine.set_volumes(2.0, 2.0)
+        engine.set_volumes(8.0, 2.0)
 
-        self.assertEqual(backend.volumes, [(2.0, 2.0)])
+        self.assertEqual(backend.volumes, [(8.0, 2.0)])
         with self.assertRaisesRegex(ValueError, "microfone.*200"):
-            engine.set_volumes(2.1, 1.0)
+            engine.set_volumes(8.1, 1.0)
         with self.assertRaisesRegex(ValueError, "programas.*200"):
             engine.set_volumes(1.0, 2.1)
 
