@@ -284,6 +284,17 @@ entregavam a afinação vocal pretendida. Preferências antigas desses presets
 são carregadas com o modificador de voz desativado e tom neutro; as demais
 preferências são preservadas.
 
+### Presets e modificação de voz
+
+O modificador de voz oferece transformações em tempo real com afinação (*pitch shifting*)
+e efeitos de voz lúdicos:
+- **Voz feminina suave (+3 semitons)**, **Voz feminina (+4)** e **Voz feminina fina (+6)**.
+- **Voz masculina grave (-4 semitons)**.
+- **Idosa trêmula (+1.5 semitons)** e **Idoso rouco (-1.5 semitons)**: aplicam afinação combinada a um efeito suave de tremolo contínuo.
+- **Monstro / Demônio (-7)** e **Esquilo / Hélio (+9)**.
+- **Voz dupla** e **Harmonizadores** (terça, quinta e oitava).
+- **Personalizado**: ajuste fino do tom de -12 a +12 semitons.
+
 ### Reverb
 
 O controle **Nível de reverb** combina internamente a quantidade do efeito, o

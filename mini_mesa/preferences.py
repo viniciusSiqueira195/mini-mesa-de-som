@@ -279,11 +279,19 @@ class AppPreferences:
             3.0: "female_soft",
             6.0: "female_thin",
             -4.0: "male",
+            1.5: "elderly_woman",
+            -1.5: "elderly_man",
         }
-        voice_preset = text_value(
+        raw_voice_preset = text_value(
             "voice_preset",
             legacy_voice_presets.get(voice_pitch, "custom"),
         )
+        alias_map = {
+            "natural": "custom",
+            "feminine": "female_soft",
+            "masculine": "male",
+        }
+        voice_preset = alias_map.get(raw_voice_preset, raw_voice_preset)
         removed_voice_preset = voice_preset in ("autotune", "vocoder")
         if removed_voice_preset:
             voice_preset = "custom"

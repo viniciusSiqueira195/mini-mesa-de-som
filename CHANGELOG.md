@@ -73,6 +73,12 @@ acessibilidade com leitura de valores em decibéis e porcentagens.
   formatados (ex.: "+3 dB", "menos 2 dB", "0 dB") diretamente nas barras deslizantes de equalização
   e valores em porcentagem nas barras deslizantes de volume.
 
+### Presets lúdicos de voz em tempo real
+
+- Integração dos presets **Idosa trêmula** (+1.5 semitons com tremolo suave a 5.2 Hz) e **Idoso rouco** (-1.5 semitons com tremolo suave).
+- Processamento em streaming com transição suave, permitindo combinar com redução de ruído, equalizador e reverb.
+- Módulo `voice_presets.py` independente e compatibilidade com preferências e rotas salvas anteriormente.
+
 ## 1.3.0 — 2026-10-24
 
 Esta versão traz atalhos globais para mutar o microfone e ativar a mesa, mostra o

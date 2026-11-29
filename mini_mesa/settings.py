@@ -134,6 +134,8 @@ VALID_VOICE_PRESETS = (
     "female_soft",
     "female_thin",
     "male",
+    "elderly_woman",
+    "elderly_man",
     "custom",
     "monster",
     "helium",

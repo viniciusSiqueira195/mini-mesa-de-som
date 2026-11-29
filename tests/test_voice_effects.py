@@ -304,5 +304,24 @@ class PreferencesVoiceTests(unittest.TestCase):
         self.assertEqual(prefs.eq_low_db, 0.0)
 
 
+    def test_elderly_presets_and_legacy_aliases(self) -> None:
+        self.assertIn("elderly_woman", VALID_VOICE_PRESETS)
+        self.assertIn("elderly_man", VALID_VOICE_PRESETS)
+        settings_woman = VoiceSettings(enabled=True, preset="elderly_woman")
+        self.assertEqual(settings_woman.preset, "elderly_woman")
+        settings_man = VoiceSettings(enabled=True, preset="elderly_man")
+        self.assertEqual(settings_man.preset, "elderly_man")
+
+        # Test legacy preferences aliases
+        prefs_fem = AppPreferences.from_dict({"voice_preset": "feminine"})
+        self.assertEqual(prefs_fem.voice_preset, "female_soft")
+        prefs_masc = AppPreferences.from_dict({"voice_preset": "masculine"})
+        self.assertEqual(prefs_masc.voice_preset, "male")
+        prefs_nat = AppPreferences.from_dict({"voice_preset": "natural"})
+        self.assertEqual(prefs_nat.voice_preset, "custom")
+        prefs_elder = AppPreferences.from_dict({"voice_preset": "elderly_woman"})
+        self.assertEqual(prefs_elder.voice_preset, "elderly_woman")
+
+
 if __name__ == "__main__":
     unittest.main()

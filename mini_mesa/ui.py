@@ -115,6 +115,8 @@ _VOICE_PRESETS = (
     ("female_soft", "Voz feminina suave (+3)", 3),
     ("female_thin", "Voz feminina fina (+6)", 6),
     ("male", "Voz masculina grave (-4)", -4),
+    ("elderly_woman", "Idosa trêmula (+1.5)", 2),
+    ("elderly_man", "Idoso rouco (-1.5)", -2),
     ("monster", "Monstro / Demônio", -7),
     ("helium", "Esquilo / Hélio", 9),
     ("double", "Voz dupla", 0),
@@ -4018,10 +4020,17 @@ class MainFrame(wx.Frame):
         )
 
     def _current_voice_settings(self) -> VoiceSettings:
+        preset = _VOICE_PRESETS[max(0, self.voice_preset_choice.GetSelection())][0]
+        if preset == "elderly_woman":
+            pitch_semitones = 1.5
+        elif preset == "elderly_man":
+            pitch_semitones = -1.5
+        else:
+            pitch_semitones = float(self.voice_pitch.GetValue())
         return VoiceSettings(
             enabled=self.voice_checkbox.GetValue(),
-            preset=_VOICE_PRESETS[max(0, self.voice_preset_choice.GetSelection())][0],
-            pitch_semitones=float(self.voice_pitch.GetValue()),
+            preset=preset,
+            pitch_semitones=pitch_semitones,
             compatibility_mode=self.voice_compatibility.GetValue(),
         )
 
@@ -4090,7 +4099,7 @@ class MainFrame(wx.Frame):
             return
         pitch = _VOICE_PRESETS[selection][2]
         if pitch is not None:
-            self.voice_pitch.SetValue(pitch)
+            self.voice_pitch.SetValue(int(round(pitch)))
         self._on_voice_changed(_event)
 
     def _apply_creative_settings(self) -> None:

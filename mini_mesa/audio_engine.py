@@ -27,6 +27,7 @@ from .settings import (
     SoundboardSettings,
     PlaybackEffectsSettings,
     SpatialSettings,
+    VALID_VOICE_PRESETS,
     VoiceSettings,
 )
 from .recorder import AudioRecorder
@@ -328,6 +329,39 @@ class _MixedPitchProcessor:
     def process(self, samples, sample_rate, **kwargs):
         shifted = self._processor.process(samples, sample_rate, **kwargs)
         return self._dry * self._np.asarray(samples) + self._wet * shifted
+
+
+class _TremoloPitchProcessor:
+    """Apply pitch shift followed by gentle tremolo for elderly voice presets."""
+
+    def __init__(
+        self,
+        numpy_module,
+        processor,
+        frequency: float = 5.2,
+        depth: float = 0.12,
+    ) -> None:
+        self._np = numpy_module
+        self._processor = processor
+        self._frequency = frequency
+        self._depth = depth
+        self._phase = 0.0
+
+    def process(self, samples, sample_rate, **kwargs):
+        shifted = self._processor.process(samples, sample_rate, **kwargs)
+        if not self._depth:
+            return shifted
+        mono = self._np.asarray(shifted)
+        count = mono.shape[-1]
+        phases = self._phase + (
+            2.0 * self._np.pi * self._frequency * self._np.arange(count) / sample_rate
+        )
+        gain = 1.0 - self._depth / 2.0 + (self._depth / 2.0) * self._np.sin(phases)
+        self._phase = float(
+            (phases[-1] + 2.0 * self._np.pi * self._frequency / sample_rate)
+            % (2.0 * self._np.pi)
+        )
+        return mono * gain
 
 
 class _SmoothEqualizer:
@@ -2011,6 +2045,8 @@ class PedalboardBackend:
             "harmony_third": 4.0,
             "harmony_fifth": 7.0,
             "harmony_octave": 12.0,
+            "elderly_woman": 1.5,
+            "elderly_man": -1.5,
             "custom": self._voice_settings.pitch_semitones,
         }
         semitones = pitch_map.get(preset, self._voice_settings.pitch_semitones)
@@ -2023,6 +2059,10 @@ class PedalboardBackend:
             processor = _MixedPitchProcessor(self._np, pitched, 0.55, 0.45)
         elif preset == "monster":
             processor = _MixedPitchProcessor(self._np, pitched, 0.20, 0.80)
+        elif preset in ("elderly_woman", "elderly_man"):
+            processor = _TremoloPitchProcessor(
+                self._np, pitched, frequency=5.2, depth=0.12
+            )
         else:
             processor = pitched
         if self._voice_settings.compatibility_mode:
@@ -2987,6 +3027,31 @@ class AudioEngine:
             if self._stream is not None:
                 self._backend.update_voice_effect(settings)
             self._voice_settings = settings
+
+    def update_voice_preset(self, preset: object) -> None:
+        """Update voice settings using a VoicePreset enum, label or name."""
+        name = getattr(preset, "value", str(preset))
+        alias_map = {
+            "natural": ("custom", 0.0, False),
+            "feminine": ("female_soft", 3.0, True),
+            "masculine": ("male", -4.0, True),
+            "elderly_woman": ("elderly_woman", 1.5, True),
+            "elderly_man": ("elderly_man", -1.5, True),
+        }
+        if name in alias_map:
+            target_preset, pitch, enabled = alias_map[name]
+            self.update_voice_settings(
+                replace(
+                    self._voice_settings,
+                    enabled=enabled,
+                    preset=target_preset,
+                    pitch_semitones=pitch,
+                )
+            )
+        elif name in VALID_VOICE_PRESETS:
+            self.update_voice_settings(
+                replace(self._voice_settings, enabled=True, preset=name)
+            )
 
     def update_creative_settings(self, settings: CreativeEffectSettings) -> None:
         with self._lock:
