@@ -547,8 +547,9 @@ class MultiOutputStreamTests(unittest.TestCase):
             processor=lambda samples, _frames: samples,
             process_source=source,
         )
-        stream._on_input(np.ones((4, 1), dtype=np.float32), 4, None, "input overflow")
-        stream._on_input(np.ones((4, 1), dtype=np.float32), 4, None, None)
+        with patch("mini_mesa.audio_engine.time.perf_counter", side_effect=[1.0, 1.00001, 2.0, 2.00001]):
+            stream._on_input(np.ones((4, 1), dtype=np.float32), 4, None, "input overflow")
+            stream._on_input(np.ones((4, 1), dtype=np.float32), 4, None, None)
 
         report = stream.statistics()
 
@@ -1938,7 +1939,13 @@ class EffectsOnlyMonitoringTests(unittest.TestCase):
             block_size=512,
             processor=lambda indata, frames: np.zeros((frames, 2), dtype=np.float32),
         )
-        thread = threading.Thread(target=stream.run)
+        def run_target() -> None:
+            try:
+                stream.run()
+            except RuntimeError:
+                pass
+
+        thread = threading.Thread(target=run_target)
         thread.start()
         self.assertTrue(stream._input.started.wait(timeout=1.0))
         stream._input.active = False
@@ -1958,7 +1965,13 @@ class EffectsOnlyMonitoringTests(unittest.TestCase):
             block_size=512,
             processor=lambda indata, frames: np.zeros((frames, 2), dtype=np.float32),
         )
-        thread = threading.Thread(target=stream.run)
+        def run_target() -> None:
+            try:
+                stream.run()
+            except RuntimeError:
+                pass
+
+        thread = threading.Thread(target=run_target)
         thread.start()
         self.assertTrue(stream._primary_output.stream.started.wait(timeout=1.0))
         stream._primary_output.stream.active = False

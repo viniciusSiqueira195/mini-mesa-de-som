@@ -430,6 +430,44 @@ class NotebookTests(unittest.TestCase):
         self.assertFalse(self.frame.eq_save_preset_button.IsShown())
         self.assertFalse(self.frame.box_preamp.IsShown())
 
+    def test_voice_page_visibility_rules(self) -> None:
+        # Reverb visibility
+        self.frame.reverb_checkbox.SetValue(False)
+        self.frame._update_reverb_controls()
+        self.assertFalse(self.frame.reverb_level.IsShown())
+        self.assertFalse(self.frame.reverb_level_label.IsShown())
+        self.frame.reverb_checkbox.SetValue(True)
+        self.frame._update_reverb_controls()
+        self.assertTrue(self.frame.reverb_level.IsShown())
+        self.assertTrue(self.frame.reverb_level_label.IsShown())
+
+        # Voice pitch visibility
+        self.frame.voice_checkbox.SetValue(False)
+        self.frame._update_voice_controls()
+        self.assertFalse(self.frame.voice_pitch.IsShown())
+        self.assertFalse(self.frame.voice_pitch_label.IsShown())
+        self.frame.voice_checkbox.SetValue(True)
+        self.frame._update_voice_controls()
+        self.assertTrue(self.frame.voice_pitch.IsShown())
+        self.assertTrue(self.frame.voice_pitch_label.IsShown())
+
+        # Creative effects visibility
+        self.frame.creative_choice.SetSelection(0)
+        self.frame.modulation_choice.SetSelection(0)
+        self.frame.ambience_choice.SetSelection(0)
+        self.frame.delay_checkbox.SetValue(False)
+        self.frame._update_creative_controls()
+        self.assertFalse(self.frame.style_intensity.IsShown())
+        self.assertFalse(self.frame.modulation_intensity.IsShown())
+        self.assertFalse(self.frame.ambience_intensity.IsShown())
+        self.assertFalse(self.frame.delay_level.IsShown())
+
+        self.frame.creative_choice.SetSelection(1)
+        self.frame.delay_checkbox.SetValue(True)
+        self.frame._update_creative_controls()
+        self.assertTrue(self.frame.style_intensity.IsShown())
+        self.assertTrue(self.frame.delay_level.IsShown())
+
     def test_studio_eq_custom_preset_save_and_select(self) -> None:
         self.frame.eq_checkbox.SetValue(True)
         self.frame.eq_preset_choice.SetStringSelection("Personalizado")

@@ -1859,6 +1859,7 @@ class MainFrame(wx.Frame):
             page_sizers.append(sizer)
         devices_page, voice_page, cleanup_page, spatial_page = pages
         self.devices_page = devices_page
+        self.voice_page = voice_page
         self.cleanup_page = cleanup_page
         devices_root, voice_root, cleanup_root, spatial_root = page_sizers
         root = wx.BoxSizer(wx.VERTICAL)
@@ -1996,12 +1997,14 @@ class MainFrame(wx.Frame):
         devices_root.Add(volumes, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
 
         effect = wx.StaticBoxSizer(wx.VERTICAL, voice_page, "Reverb")
+        self.reverb_box = effect
         box_effect = effect.GetStaticBox()
         self.reverb_checkbox = EffectToggleButton(box_effect, label="&Reverb")
         self.reverb_checkbox.SetName("Reverb")
         self.reverb_checkbox.SetValue(self.preferences.reverb_enabled)
         self.reverb_checkbox.BindToggle(self._on_settings_changed)
         level_label = wx.StaticText(box_effect, label="Nível de &reverb (0 a 100):")
+        self.reverb_level_label = level_label
         self.reverb_level = wx.Slider(
             box_effect,
             value=self.preferences.reverb_level,
@@ -2024,6 +2027,7 @@ class MainFrame(wx.Frame):
         voice_box = wx.StaticBoxSizer(
             wx.VERTICAL, voice_page, "Efeitos de voz (Modulador de tom / Pitch)"
         )
+        self.voice_box = voice_box
         box_voice = voice_box.GetStaticBox()
         self.voice_checkbox = EffectToggleButton(
             box_voice, label="&Modificador de voz"
@@ -2046,6 +2050,7 @@ class MainFrame(wx.Frame):
         voice_pitch_label = wx.StaticText(
             box_voice, label="Ajuste de &tom em semitons (-12 a +12):"
         )
+        self.voice_pitch_label = voice_pitch_label
         self.voice_pitch = wx.Slider(
             box_voice,
             value=int(self.preferences.voice_pitch_semitones),
@@ -2094,6 +2099,7 @@ class MainFrame(wx.Frame):
             voice_page,
             "Efeitos de estilo & Eco (Telefone, Megafone, Robô, Delay)",
         )
+        self.creative_box = creative_box
         box_creative = creative_box.GetStaticBox()
         creative_label = wx.StaticText(box_creative, label="Es&tilo de voz especial:")
         self.creative_choice = wx.Choice(
@@ -2143,6 +2149,7 @@ class MainFrame(wx.Frame):
         style_intensity_label = wx.StaticText(
             box_creative, label="Intensidade do e&stilo:"
         )
+        self.style_intensity_label = style_intensity_label
         self.style_intensity = wx.Slider(
             box_creative,
             value=self.preferences.style_intensity_percent,
@@ -2158,6 +2165,7 @@ class MainFrame(wx.Frame):
         modulation_intensity_label = wx.StaticText(
             box_creative, label="Intensidade da mod&ulação:"
         )
+        self.modulation_intensity_label = modulation_intensity_label
         self.modulation_intensity = wx.Slider(
             box_creative,
             value=self.preferences.modulation_intensity_percent,
@@ -2173,6 +2181,7 @@ class MainFrame(wx.Frame):
         ambience_intensity_label = wx.StaticText(
             box_creative, label="Intensidade do amb&iente:"
         )
+        self.ambience_intensity_label = ambience_intensity_label
         self.ambience_intensity = wx.Slider(
             box_creative,
             value=self.preferences.ambience_intensity_percent,
@@ -2200,6 +2209,7 @@ class MainFrame(wx.Frame):
         self.delay_checkbox.BindToggle(self._on_creative_changed)
 
         delay_label = wx.StaticText(box_creative, label="Nível de &eco (0 a 100):")
+        self.delay_level_label = delay_label
         self.delay_level = wx.Slider(
             box_creative,
             value=self.preferences.delay_level_percent,
@@ -2237,6 +2247,8 @@ class MainFrame(wx.Frame):
         creative_box.Add(delay_label, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
         creative_box.Add(self.delay_level, 0, wx.ALL | wx.EXPAND, 8)
         voice_root.Add(creative_box, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
+        self._update_reverb_controls()
+        self._update_creative_controls()
 
         eq_box = wx.StaticBoxSizer(
             wx.VERTICAL, cleanup_page, "Equalizador de Voz (Estúdio)"
@@ -3865,6 +3877,7 @@ class MainFrame(wx.Frame):
         self.reverb_checkbox.SetValue(preferences.reverb_enabled)
         self.reverb_level.SetValue(preferences.reverb_level)
         self.reverb_level.Enable(preferences.reverb_enabled)
+        self._update_reverb_controls()
         self.noise_reduction_checkbox.SetValue(preferences.noise_reduction_enabled)
         self.noise_reduction_level.SetValue(preferences.noise_reduction_level_percent)
         self.noise_reduction_level.Enable(preferences.noise_reduction_enabled)
@@ -4084,14 +4097,90 @@ class MainFrame(wx.Frame):
         except Exception as exc:
             self._show_error(f"Não foi possível alterar o efeito de voz.\n\n{exc}")
 
+    def _update_reverb_controls(self) -> None:
+        enabled = getattr(self.reverb_checkbox, "GetValue", lambda: False)()
+        level = getattr(self, "reverb_level", None)
+        label = getattr(self, "reverb_level_label", None)
+        box = getattr(self, "reverb_box", None)
+        if level is not None:
+            if hasattr(level, "Enable"):
+                level.Enable(enabled)
+            if hasattr(level, "Show"):
+                level.Show(enabled)
+            if box is not None and hasattr(box, "Show"):
+                box.Show(level, enabled)
+        if label is not None:
+            if hasattr(label, "Show"):
+                label.Show(enabled)
+            if box is not None and hasattr(box, "Show"):
+                box.Show(label, enabled)
+        voice_page = getattr(self, "voice_page", None)
+        if voice_page is not None and hasattr(voice_page, "Layout"):
+            voice_page.Layout()
+            if hasattr(voice_page, "FitInside"):
+                voice_page.FitInside()
+
     def _update_voice_controls(self) -> None:
         enabled = self.voice_checkbox.GetValue()
         self.voice_preset_choice.Enable(enabled)
         self.voice_pitch.Enable(enabled)
         self.voice_compatibility.Enable(enabled)
 
+        pitch = getattr(self, "voice_pitch", None)
+        label = getattr(self, "voice_pitch_label", None)
+        box = getattr(self, "voice_box", None)
+        if pitch is not None and hasattr(pitch, "Show"):
+            pitch.Show(enabled)
+            if box is not None and hasattr(box, "Show"):
+                box.Show(pitch, enabled)
+        if label is not None and hasattr(label, "Show"):
+            label.Show(enabled)
+            if box is not None and hasattr(box, "Show"):
+                box.Show(label, enabled)
+        voice_page = getattr(self, "voice_page", None)
+        if voice_page is not None and hasattr(voice_page, "Layout"):
+            voice_page.Layout()
+            if hasattr(voice_page, "FitInside"):
+                voice_page.FitInside()
+
     def _update_creative_controls(self) -> None:
-        self.delay_level.Enable(self.delay_checkbox.GetValue())
+        delay_enabled = getattr(self.delay_checkbox, "GetValue", lambda: False)()
+        if hasattr(self.delay_level, "Enable"):
+            self.delay_level.Enable(delay_enabled)
+
+        creative_sel = getattr(self.creative_choice, "GetSelection", lambda: 0)()
+        has_style = creative_sel > 0 and creative_sel != getattr(wx, "NOT_FOUND", -1)
+
+        mod_sel = getattr(self.modulation_choice, "GetSelection", lambda: 0)()
+        has_mod = mod_sel > 0 and mod_sel != getattr(wx, "NOT_FOUND", -1)
+
+        amb_sel = getattr(self.ambience_choice, "GetSelection", lambda: 0)()
+        has_amb = amb_sel > 0 and amb_sel != getattr(wx, "NOT_FOUND", -1)
+
+        box = getattr(self, "creative_box", None)
+
+        for ctrl_attr, label_attr, visible in (
+            ("style_intensity", "style_intensity_label", has_style),
+            ("modulation_intensity", "modulation_intensity_label", has_mod),
+            ("ambience_intensity", "ambience_intensity_label", has_amb),
+            ("delay_level", "delay_level_label", delay_enabled),
+        ):
+            ctrl = getattr(self, ctrl_attr, None)
+            label = getattr(self, label_attr, None)
+            if ctrl is not None and hasattr(ctrl, "Show"):
+                ctrl.Show(visible)
+                if box is not None and hasattr(box, "Show"):
+                    box.Show(ctrl, visible)
+            if label is not None and hasattr(label, "Show"):
+                label.Show(visible)
+                if box is not None and hasattr(box, "Show"):
+                    box.Show(label, visible)
+
+        voice_page = getattr(self, "voice_page", None)
+        if voice_page is not None and hasattr(voice_page, "Layout"):
+            voice_page.Layout()
+            if hasattr(voice_page, "FitInside"):
+                voice_page.FitInside()
 
     def _on_voice_preset_selected(self, _event: wx.Event) -> None:
         selection = self.voice_preset_choice.GetSelection()
@@ -4103,7 +4192,9 @@ class MainFrame(wx.Frame):
         self._on_voice_changed(_event)
 
     def _apply_creative_settings(self) -> None:
-        self._update_creative_controls()
+        updater = getattr(self, "_update_creative_controls", None)
+        if updater is not None:
+            updater()
         try:
             if self.engine.is_running:
                 self.engine.update_creative_settings(
@@ -4128,6 +4219,9 @@ class MainFrame(wx.Frame):
 
     def _on_creative_choice_changed(self, event: wx.Event) -> None:
         event.Skip()
+        updater = getattr(self, "_update_creative_controls", None)
+        if updater is not None:
+            updater()
         self._queue_creative_update()
 
     def _on_creative_choice_key_up(self, event: wx.KeyEvent) -> None:
@@ -4145,6 +4239,9 @@ class MainFrame(wx.Frame):
             wx.WXK_RETURN,
             wx.WXK_NUMPAD_ENTER,
         }:
+            updater = getattr(self, "_update_creative_controls", None)
+            if updater is not None:
+                updater()
             self._queue_creative_update()
 
     def _on_creative_changed(self, event: wx.Event) -> None:
@@ -4782,6 +4879,7 @@ class MainFrame(wx.Frame):
         try:
             reverb_enabled = self.reverb_checkbox.GetValue()
             self.reverb_level.Enable(reverb_enabled)
+            self._update_reverb_controls()
             self.engine.update_settings(self._current_settings())
             self._save_preferences()
             if self.engine.is_running:

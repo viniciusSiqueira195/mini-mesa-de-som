@@ -3094,18 +3094,29 @@ class AudioEngine:
             updater(pids)
 
     def set_volumes(self, microphone: float, processes: float) -> None:
+        """Ajusta o ganho do microfone (fator linear de 0.0 a 8.0) e programas (0.0 a 2.0).
+
+        Na interface, 100% de volume do microfone corresponde a ganho linear de 4.0x (com teto
+        em 8.0x para 200%), enquanto 100% dos programas corresponde a ganho 1.0x (teto 2.0x para 200%).
+        """
         if (
             isinstance(microphone, bool)
             or not isinstance(microphone, (int, float))
             or not 0.0 <= float(microphone) <= 8.0
         ):
-            raise ValueError("O volume do microfone deve estar entre 0 e 200 por cento.")
+            raise ValueError(
+                "O volume do microfone deve ser um ganho linear entre 0.0 e 8.0 "
+                "(correspondente à escala de 0% a 200% da interface)."
+            )
         if (
             isinstance(processes, bool)
             or not isinstance(processes, (int, float))
             or not 0.0 <= float(processes) <= 2.0
         ):
-            raise ValueError("O volume dos programas deve estar entre 0 e 200 por cento.")
+            raise ValueError(
+                "O volume dos programas deve ser um ganho linear entre 0.0 e 2.0 "
+                "(correspondente à escala de 0% a 200% da interface)."
+            )
         with self._lock:
             setter = getattr(self._backend, "set_volumes", None)
             if setter is not None:
