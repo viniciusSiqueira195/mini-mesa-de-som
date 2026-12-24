@@ -57,7 +57,7 @@ class NotebookTests(unittest.TestCase):
         book = self.frame.notebook
         self.assertEqual(
             [book.GetPageText(i) for i in range(book.GetPageCount())],
-            ["Dispositivos", "Voz e efeitos", "Limpeza da voz", "Áudio 3D", "Painel de efeitos", "Gravar"],
+            ["Dispositivos (Ctrl+D)", "Voz e efeitos (Ctrl+V)", "Limpeza da voz (Ctrl+L)", "Áudio 3D (Ctrl+A)", "Painel de efeitos (Ctrl+E)", "Gravar (Ctrl+G)"],
         )
         for expected in (1, 2, 3, 4, 5, 0):
             self.key(ui.wx.WXK_TAB, ctrl=True)
@@ -130,7 +130,7 @@ class NotebookTests(unittest.TestCase):
     def test_voice_cleanup_checklist_and_isolated_studio_equalizer(self) -> None:
         """Equalizer remains isolated while voice cleanup is gathered in a single CheckListBox with arrow navigation and accessible checkboxes."""
         cleanup_page = self.frame.notebook.GetPage(2)
-        self.assertEqual(cleanup_page.GetName(), "Limpeza da voz")
+        self.assertEqual(cleanup_page.GetName(), "Limpeza da voz (Ctrl+L)")
 
         # Equalizador permanece em sua própria caixa dedicada (eq_box) e solto/independente
         eq_box = self.frame.eq_box.GetStaticBox()

@@ -440,13 +440,9 @@ class _CheckListAccessible(wx.Accessible):
             return wx.ACC_OK, state
         return wx.ACC_FAIL, 0
 
-    def GetFocus(self) -> tuple[wx.AccStatus, int]:
-        window = self.GetWindow()
-        if window and hasattr(window, "GetSelection"):
-            sel = window.GetSelection()
-            if sel != wx.NOT_FOUND:
-                return wx.ACC_OK, sel + 1
-        return wx.ACC_OK, 0
+    # GetFocus foi removido de proposito: a versao anterior devolvia
+    # um resultado invalido e causava TypeError no console. Sem ele,
+    # o wx usa a implementacao padrao, que e a correta para esta lista.
 
     def GetDefaultAction(self, child_id: int) -> tuple[wx.AccStatus, str]:
         window = self.GetWindow()
@@ -1082,19 +1078,19 @@ class RecordingPanel(wx.ScrolledWindow):
         box_settings = wx.StaticBoxSizer(wx.VERTICAL, self, "Configurações de gravação")
         box_panel = box_settings.GetStaticBox()
 
-        box_settings.Add(wx.StaticText(box_panel, label="&Formato de áudio:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+        box_settings.Add(wx.StaticText(box_panel, label="Formato de áudio (Ctrl+Shift+F):"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
         self.format_choice = wx.Choice(box_panel, choices=[
             "MP3 (*.mp3)",
             "WAV (*.wav)",
             "OGG Vorbis (*.ogg)",
         ])
-        _set_choice_accessible_name(self.format_choice, "Formato do arquivo de áudio")
+        _set_choice_accessible_name(self.format_choice, "Formato do arquivo de áudio (Ctrl+Shift+F)")
         fmt_index = {"mp3": 0, "wav": 1, "ogg": 2}.get(frame.preferences.recording_format, 0)
         self.format_choice.SetSelection(fmt_index)
         self.format_choice.Bind(wx.EVT_CHOICE, self._on_settings_changed)
         box_settings.Add(self.format_choice, 0, wx.ALL | wx.EXPAND, 8)
 
-        box_settings.Add(wx.StaticText(box_panel, label="&Qualidade / Taxa de bits (para MP3 e OGG):"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+        box_settings.Add(wx.StaticText(box_panel, label="Qualidade / Taxa de bits (para MP3 e OGG) (Ctrl+Shift+Q):"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
         self.bitrate_choice = wx.Choice(box_panel, choices=[
             "128 kbps",
             "160 kbps",
@@ -1102,40 +1098,40 @@ class RecordingPanel(wx.ScrolledWindow):
             "256 kbps",
             "320 kbps (Máxima)",
         ])
-        _set_choice_accessible_name(self.bitrate_choice, "Qualidade e taxa de bits")
+        _set_choice_accessible_name(self.bitrate_choice, "Qualidade e taxa de bits (Ctrl+Shift+Q)")
         bitrate_index = {128: 0, 160: 1, 192: 2, 256: 3, 320: 4}.get(frame.preferences.recording_bitrate_kbps, 2)
         self.bitrate_choice.SetSelection(bitrate_index)
         self.bitrate_choice.Bind(wx.EVT_CHOICE, self._on_settings_changed)
         box_settings.Add(self.bitrate_choice, 0, wx.ALL | wx.EXPAND, 8)
 
-        box_settings.Add(wx.StaticText(box_panel, label="&Modo de captura de áudio:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+        box_settings.Add(wx.StaticText(box_panel, label="Modo de captura de áudio (Ctrl+Shift+M):"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
         self.mode_choice = wx.Choice(box_panel, choices=[
             "Ambos (Voz + Programas transmitidos)",
             "Apenas a sua voz (com todos os efeitos)",
             "Apenas os programas transmitidos",
         ])
-        _set_choice_accessible_name(self.mode_choice, "Modo de captura de áudio")
+        _set_choice_accessible_name(self.mode_choice, "Modo de captura de áudio (Ctrl+Shift+M)")
         mode_index = {"both": 0, "voice": 1, "processes": 2}.get(frame.preferences.recording_mode, 0)
         self.mode_choice.SetSelection(mode_index)
         self.mode_choice.Bind(wx.EVT_CHOICE, self._on_settings_changed)
         box_settings.Add(self.mode_choice, 0, wx.ALL | wx.EXPAND, 8)
 
-        box_settings.Add(wx.StaticText(box_panel, label="&Nome do arquivo (opcional; deixe em branco para automático com data e hora):"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+        box_settings.Add(wx.StaticText(box_panel, label="Nome do arquivo (Ctrl+Shift+N) (opcional; deixe em branco para automático com data e hora):"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
         self.filename_ctrl = wx.TextCtrl(box_panel, value=frame.preferences.recording_custom_filename)
-        _set_control_accessible_name(self.filename_ctrl, "Nome do arquivo para gravação")
+        _set_control_accessible_name(self.filename_ctrl, "Nome do arquivo para gravação (Ctrl+Shift+N)")
         self.filename_ctrl.Bind(wx.EVT_TEXT, self._on_settings_changed)
         box_settings.Add(self.filename_ctrl, 0, wx.ALL | wx.EXPAND, 8)
 
-        box_settings.Add(wx.StaticText(box_panel, label="&Pasta de destino das gravações:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+        box_settings.Add(wx.StaticText(box_panel, label="Pasta de destino das gravações (Ctrl+Shift+P):"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
         folder_sizer = wx.BoxSizer(wx.HORIZONTAL)
         initial_folder = frame.preferences.recording_folder or str(default_recordings_directory())
         self.folder_ctrl = wx.TextCtrl(box_panel, value=initial_folder)
-        _set_control_accessible_name(self.folder_ctrl, "Pasta de destino das gravações")
+        _set_control_accessible_name(self.folder_ctrl, "Pasta de destino das gravações (Ctrl+Shift+P)")
         self.folder_ctrl.Bind(wx.EVT_TEXT, self._on_settings_changed)
         folder_sizer.Add(self.folder_ctrl, 1, wx.RIGHT | wx.EXPAND, 6)
 
-        self.browse_folder_button = wx.Button(box_panel, label="&Procurar pasta...")
-        _set_button_accessible_name(self.browse_folder_button, "Procurar pasta de gravação")
+        self.browse_folder_button = wx.Button(box_panel, label="Procurar pasta... (Ctrl+Shift+R)")
+        _set_button_accessible_name(self.browse_folder_button, "Procurar pasta de gravação (Ctrl+Shift+R)")
         self.browse_folder_button.Bind(wx.EVT_BUTTON, self._on_browse_folder)
         folder_sizer.Add(self.browse_folder_button, 0)
         box_settings.Add(folder_sizer, 0, wx.ALL | wx.EXPAND, 8)
@@ -1145,8 +1141,8 @@ class RecordingPanel(wx.ScrolledWindow):
         box_action = wx.StaticBoxSizer(wx.VERTICAL, self, "Gravação ao vivo")
         action_panel = box_action.GetStaticBox()
 
-        self.record_button = wx.Button(action_panel, label="&Iniciar gravação (F8)")
-        _set_button_accessible_name(self.record_button, "Iniciar gravação de áudio")
+        self.record_button = wx.Button(action_panel, label="Iniciar gravação (F8, Ctrl+Shift+I)")
+        _set_button_accessible_name(self.record_button, "Iniciar gravação de áudio (Ctrl+Shift+I)")
         self.record_button.Bind(wx.EVT_BUTTON, self._on_toggle_record)
         box_action.Add(self.record_button, 0, wx.ALL | wx.EXPAND, 8)
 
@@ -1218,8 +1214,8 @@ class RecordingPanel(wx.ScrolledWindow):
             try:
                 path, duration = self._frame.engine.stop_recording()
                 self.timer.Stop()
-                self.record_button.SetLabel("&Iniciar gravação (F8)")
-                _set_button_accessible_name(self.record_button, "Iniciar gravação de áudio")
+                self.record_button.SetLabel("Iniciar gravação (F8, Ctrl+Shift+I)")
+                _set_button_accessible_name(self.record_button, "Iniciar gravação de áudio (Ctrl+Shift+I)")
                 mins = int(duration // 60)
                 secs = int(duration % 60)
                 msg = f"Gravação salva ({mins:02d}:{secs:02d}): {path.name}"
@@ -1237,8 +1233,8 @@ class RecordingPanel(wx.ScrolledWindow):
             try:
                 path = self._frame.engine.start_recording(settings)
                 self.timer.Start(1000)
-                self.record_button.SetLabel("&Parar gravação (F8)")
-                _set_button_accessible_name(self.record_button, "Parar gravação de áudio")
+                self.record_button.SetLabel("Parar gravação (F8, Ctrl+Shift+I)")
+                _set_button_accessible_name(self.record_button, "Parar gravação de áudio (Ctrl+Shift+I)")
                 msg = f"Gravando ({path.name})..."
                 self.record_status.SetValue(msg)
                 self.record_status.SetName(f"Estado da gravação: {msg}")
@@ -1825,6 +1821,8 @@ class MainFrame(wx.Frame):
         self._custom_eq_presets: dict[
             str, tuple[float, bool, float, float, float, float, float]
         ] = dict(self.preferences.custom_eq_presets)
+
+        self._editing_eq_preset: str = ""
         self._tray_icon: SystemTrayIcon | None = None
         self._last_focused_control: wx.Window | None = None
         self._minimize_generation = 0
@@ -1845,7 +1843,7 @@ class MainFrame(wx.Frame):
         self.notebook.SetMinSize((1, 1))
         pages = []
         page_sizers = []
-        for title in ("Dispositivos", "Voz e efeitos", "Limpeza da voz", "Áudio 3D"):
+        for title in ("Dispositivos (Ctrl+D)", "Voz e efeitos (Ctrl+V)", "Limpeza da voz (Ctrl+L)", "Áudio 3D (Ctrl+A)"):
             page = wx.ScrolledWindow(
                 self.notebook, style=wx.VSCROLL | wx.TAB_TRAVERSAL
             )
@@ -2003,7 +2001,7 @@ class MainFrame(wx.Frame):
         self.reverb_checkbox.SetName("Reverb")
         self.reverb_checkbox.SetValue(self.preferences.reverb_enabled)
         self.reverb_checkbox.BindToggle(self._on_settings_changed)
-        level_label = wx.StaticText(box_effect, label="Nível de &reverb (0 a 100):")
+        level_label = wx.StaticText(box_effect, label="Nível de reverb (0 a 100):")
         self.reverb_level_label = level_label
         self.reverb_level = wx.Slider(
             box_effect,
@@ -2013,7 +2011,7 @@ class MainFrame(wx.Frame):
             style=wx.SL_HORIZONTAL | wx.SL_LABELS,
         )
         self._reverb_level_accessible = _set_slider_accessible_name(
-            self.reverb_level, "Nível de reverb"
+            self.reverb_level, "Nível de reverb, Ctrl+Shift+N"
         )
         self.reverb_level.Enable(self.preferences.reverb_enabled)
         self.reverb_level.Bind(wx.EVT_SLIDER, self._on_settings_changed)
@@ -2030,25 +2028,25 @@ class MainFrame(wx.Frame):
         self.voice_box = voice_box
         box_voice = voice_box.GetStaticBox()
         self.voice_checkbox = EffectToggleButton(
-            box_voice, label="&Modificador de voz"
+            box_voice, label="Modificador de voz (Ctrl+Shift+M)"
         )
-        self.voice_checkbox.SetName("Modificador de voz")
+        self.voice_checkbox.SetName("Modificador de voz (Ctrl+Shift+M)")
         self.voice_checkbox.SetValue(self.preferences.voice_enabled)
         self.voice_checkbox.BindToggle(self._on_voice_changed)
 
-        voice_preset_label = wx.StaticText(box_voice, label="P&reset de voz:")
+        voice_preset_label = wx.StaticText(box_voice, label="Preset de voz (Ctrl+Shift+P):")
         self.voice_preset_choice = wx.Choice(
             box_voice,
             choices=[label for _value, label, _pitch in _VOICE_PRESETS],
         )
         _set_choice_accessible_name(
-            self.voice_preset_choice, "Preset de modulação de voz"
+            self.voice_preset_choice, "Preset de modulação de voz, Ctrl+Shift+P"
         )
         self.voice_preset_choice.Enable(self.preferences.voice_enabled)
         self.voice_preset_choice.Bind(wx.EVT_CHOICE, self._on_voice_preset_selected)
 
         voice_pitch_label = wx.StaticText(
-            box_voice, label="Ajuste de &tom em semitons (-12 a +12):"
+            box_voice, label="Ajuste de tom em semitons (-12 a +12):"
         )
         self.voice_pitch_label = voice_pitch_label
         self.voice_pitch = wx.Slider(
@@ -2059,16 +2057,16 @@ class MainFrame(wx.Frame):
             style=wx.SL_HORIZONTAL | wx.SL_LABELS,
         )
         self._voice_pitch_accessible = _set_slider_accessible_name(
-            self.voice_pitch, "Ajuste de tom da voz em semitons"
+            self.voice_pitch, "Ajuste de tom da voz em semitons, Ctrl+Shift+T"
         )
         self.voice_pitch.Enable(self.preferences.voice_enabled)
         self.voice_pitch.Bind(wx.EVT_SLIDER, self._on_voice_changed)
 
         self.voice_compatibility = EffectToggleButton(
             box_voice,
-            label="Modo de &compatibilidade",
+            label="Modo de compatibilidade (Ctrl+Shift+C)",
         )
-        self.voice_compatibility.SetName("Modo de compatibilidade")
+        self.voice_compatibility.SetName("Modo de compatibilidade (Ctrl+Shift+C)")
         self.voice_compatibility.SetValue(self.preferences.voice_compatibility_mode)
         self.voice_compatibility.Enable(self.preferences.voice_enabled)
         self.voice_compatibility.BindToggle(self._on_voice_changed)
@@ -2101,13 +2099,13 @@ class MainFrame(wx.Frame):
         )
         self.creative_box = creative_box
         box_creative = creative_box.GetStaticBox()
-        creative_label = wx.StaticText(box_creative, label="Es&tilo de voz especial:")
+        creative_label = wx.StaticText(box_creative, label="Estilo de voz especial (Ctrl+Shift+I):")
         self.creative_choice = wx.Choice(
             box_creative,
             choices=[label for _value, label in _STYLE_PRESETS],
         )
         _set_choice_accessible_name(
-            self.creative_choice, "Estilo de voz especial"
+            self.creative_choice, "Estilo de voz especial, Ctrl+Shift+I"
         )
         self.creative_choice.SetSelection(
             next(
@@ -2118,11 +2116,11 @@ class MainFrame(wx.Frame):
         self.creative_choice.Bind(wx.EVT_CHOICE, self._on_creative_choice_changed)
         self.creative_choice.Bind(wx.EVT_KEY_UP, self._on_creative_choice_key_up)
 
-        modulation_label = wx.StaticText(box_creative, label="&Modulação:")
+        modulation_label = wx.StaticText(box_creative, label="Modulação (Ctrl+Shift+U):")
         self.modulation_choice = wx.Choice(
             box_creative, choices=[label for _value, label in _MODULATIONS]
         )
-        _set_choice_accessible_name(self.modulation_choice, "Modulação")
+        _set_choice_accessible_name(self.modulation_choice, "Modulação, Ctrl+Shift+U")
         self.modulation_choice.SetSelection(
             next(
                 (i for i, item in enumerate(_MODULATIONS) if item[0] == self.preferences.modulation_effect),
@@ -2132,11 +2130,11 @@ class MainFrame(wx.Frame):
         self.modulation_choice.Bind(wx.EVT_CHOICE, self._on_creative_choice_changed)
         self.modulation_choice.Bind(wx.EVT_KEY_UP, self._on_creative_choice_key_up)
 
-        ambience_label = wx.StaticText(box_creative, label="&Ambiente:")
+        ambience_label = wx.StaticText(box_creative, label="Ambiente (Ctrl+Shift+B):")
         self.ambience_choice = wx.Choice(
             box_creative, choices=[label for _value, label in _AMBIENCES]
         )
-        _set_choice_accessible_name(self.ambience_choice, "Ambiente")
+        _set_choice_accessible_name(self.ambience_choice, "Ambiente, Ctrl+Shift+B")
         self.ambience_choice.SetSelection(
             next(
                 (i for i, item in enumerate(_AMBIENCES) if item[0] == self.preferences.ambience_preset),
@@ -2147,7 +2145,7 @@ class MainFrame(wx.Frame):
         self.ambience_choice.Bind(wx.EVT_KEY_UP, self._on_creative_choice_key_up)
 
         style_intensity_label = wx.StaticText(
-            box_creative, label="Intensidade do e&stilo:"
+            box_creative, label="Intensidade do estilo:"
         )
         self.style_intensity_label = style_intensity_label
         self.style_intensity = wx.Slider(
@@ -2159,11 +2157,11 @@ class MainFrame(wx.Frame):
             name="Intensidade do estilo de voz especial",
         )
         self._style_intensity_accessible = _set_slider_accessible_name(
-            self.style_intensity, "Intensidade do estilo de voz especial"
+            self.style_intensity, "Intensidade do estilo de voz especial, Ctrl+Shift+S"
         )
         self.style_intensity.Bind(wx.EVT_SLIDER, self._on_creative_changed)
         modulation_intensity_label = wx.StaticText(
-            box_creative, label="Intensidade da mod&ulação:"
+            box_creative, label="Intensidade da modulação:"
         )
         self.modulation_intensity_label = modulation_intensity_label
         self.modulation_intensity = wx.Slider(
@@ -2175,11 +2173,11 @@ class MainFrame(wx.Frame):
             name="Intensidade da modulação da voz",
         )
         self._modulation_intensity_accessible = _set_slider_accessible_name(
-            self.modulation_intensity, "Intensidade da modulação da voz"
+            self.modulation_intensity, "Intensidade da modulação da voz, Ctrl+Shift+D"
         )
         self.modulation_intensity.Bind(wx.EVT_SLIDER, self._on_creative_changed)
         ambience_intensity_label = wx.StaticText(
-            box_creative, label="Intensidade do amb&iente:"
+            box_creative, label="Intensidade do ambiente:"
         )
         self.ambience_intensity_label = ambience_intensity_label
         self.ambience_intensity = wx.Slider(
@@ -2191,24 +2189,24 @@ class MainFrame(wx.Frame):
             name="Intensidade do ambiente da voz",
         )
         self._ambience_intensity_accessible = _set_slider_accessible_name(
-            self.ambience_intensity, "Intensidade do ambiente da voz"
+            self.ambience_intensity, "Intensidade do ambiente da voz, Ctrl+Shift+A"
         )
         self.ambience_intensity.Bind(wx.EVT_SLIDER, self._on_creative_changed)
         self.roger_beep_checkbox = EffectToggleButton(
-            box_creative, label="&Roger beep"
+            box_creative, label="Roger beep (Ctrl+Shift+R)"
         )
-        self.roger_beep_checkbox.SetName("Roger beep")
+        self.roger_beep_checkbox.SetName("Roger beep (Ctrl+Shift+R)")
         self.roger_beep_checkbox.SetValue(self.preferences.roger_beep_enabled)
         self.roger_beep_checkbox.BindToggle(self._on_creative_changed)
 
         self.delay_checkbox = EffectToggleButton(
-            box_creative, label="&Eco / Delay"
+            box_creative, label="Eco / Delay (Ctrl+Shift+O)"
         )
-        self.delay_checkbox.SetName("Eco / Delay")
+        self.delay_checkbox.SetName("Eco / Delay (Ctrl+Shift+O)")
         self.delay_checkbox.SetValue(self.preferences.delay_enabled)
         self.delay_checkbox.BindToggle(self._on_creative_changed)
 
-        delay_label = wx.StaticText(box_creative, label="Nível de &eco (0 a 100):")
+        delay_label = wx.StaticText(box_creative, label="Nível de eco (0 a 100):")
         self.delay_level_label = delay_label
         self.delay_level = wx.Slider(
             box_creative,
@@ -2218,7 +2216,7 @@ class MainFrame(wx.Frame):
             style=wx.SL_HORIZONTAL | wx.SL_LABELS,
         )
         self._delay_level_accessible = _set_slider_accessible_name(
-            self.delay_level, "Nível de eco"
+            self.delay_level, "Nível de eco, Ctrl+Shift+L"
         )
         self.delay_level.Enable(self.preferences.delay_enabled)
         self.delay_level.Bind(wx.EVT_SLIDER, self._on_creative_changed)
@@ -2264,14 +2262,14 @@ class MainFrame(wx.Frame):
         self.eq_checkbox.BindToggle(self._on_eq_enabled_toggled)
 
         self.eq_highpass_checkbox = EffectToggleButton(
-            box_eq, label="Filtro &passa-alta (80 Hz)"
+            box_eq, label="Filtro passa-a&lta (80 Hz)"
         )
         self.eq_highpass_checkbox.SetName("Filtro passa-alta (80 Hz)")
         self.eq_highpass_checkbox.SetValue(self.preferences.eq_highpass_enabled)
         self.eq_highpass_checkbox.BindToggle(self._on_eq_highpass_toggled)
 
         self.eq_dehiss_checkbox = EffectToggleButton(
-            box_eq, label="Anti-&chiado (12 kHz)"
+            box_eq, label="Anti-c&hiado (12 kHz)"
         )
         self.eq_dehiss_checkbox.SetName("Anti-chiado (12 kHz)")
         self.eq_dehiss_checkbox.SetValue(self.preferences.eq_dehiss_enabled)
@@ -2288,8 +2286,20 @@ class MainFrame(wx.Frame):
         self.eq_preset_choice.Bind(wx.EVT_CHOICE, self._on_eq_preset_changed)
         self.eq_preset_choice.Bind(wx.EVT_KEY_UP, self._on_eq_preset_changed)
 
+        self.eq_edit_preset_button = wx.Button(
+            box_eq, label="&Editar predefinição selecionada"
+        )
+
+        _set_button_accessible_name(
+            self.eq_edit_preset_button, "Editar predefinição selecionada"
+        )
+
+        self.eq_edit_preset_button.Bind(
+            wx.EVT_BUTTON, self._on_eq_edit_preset_clicked
+        )
+
         self.eq_delete_preset_button = wx.Button(
-            box_eq, label="&Excluir predefinição selecionada"
+            box_eq, label="Excluir pre&definição selecionada"
         )
         _set_button_accessible_name(
             self.eq_delete_preset_button, "Excluir predefinição selecionada"
@@ -2337,7 +2347,7 @@ class MainFrame(wx.Frame):
         self.box_preamp = preamp_box.GetStaticBox()
         eq_preamp_lbl, eq_preamp_row, self.eq_preamp, self.eq_preamp_val_label = _build_slider_row(
             self.box_preamp,
-            "&Pré-amplificação / Ganho do EQ:",
+            "Pré-ampl&ificação / Ganho do EQ:",
             "Pré-amplificação / Ganho do equalizador",
             self.preferences.eq_preamp_db,
         )
@@ -2363,7 +2373,7 @@ class MainFrame(wx.Frame):
         self.box_medios = medios_box.GetStaticBox()
         eq_clarity_lbl, eq_clarity_row, self.eq_clarity, self.eq_clarity_val_label = _build_slider_row(
             self.box_medios,
-            "&Clareza / Anti-Lata (450 Hz):",
+            "Clareza e &Nitidez / Anti-Lata (450 Hz):",
             "Clareza / Anti-Lata (450 Hz)",
             self.preferences.eq_clarity_db,
         )
@@ -2373,7 +2383,7 @@ class MainFrame(wx.Frame):
 
         eq_mid_lbl, eq_mid_row, self.eq_mid, self.eq_mid_val_label = _build_slider_row(
             self.box_medios,
-            "Pr&oximidade (1,5 kHz):",
+            "Proximidade (1,5 &kHz):",
             "Proximidade (1,5 kHz)",
             self.preferences.eq_mid_db,
         )
@@ -2383,7 +2393,7 @@ class MainFrame(wx.Frame):
 
         eq_presence_lbl, eq_presence_row, self.eq_presence, self.eq_presence_val_label = _build_slider_row(
             self.box_medios,
-            "Artic&ulação e Presença (3,2 kHz):",
+            "Articulação e Presença - &Qualidade (3,2 kHz):",
             "Articulação e Presença (3,2 kHz)",
             self.preferences.eq_presence_db,
         )
@@ -2405,7 +2415,7 @@ class MainFrame(wx.Frame):
         agudos_box.Add(eq_high_row, 0, wx.ALL | wx.EXPAND, 4)
 
         self.eq_reset_button = wx.Button(
-            box_eq, label="&Restaurar equalização plana (0 dB)"
+            box_eq, label="Restaurar equalização plana (0 dB)"
         )
         _set_button_accessible_name(
             self.eq_reset_button, "Restaurar equalização plana (0 dB)"
@@ -2413,7 +2423,7 @@ class MainFrame(wx.Frame):
         self.eq_reset_button.Bind(wx.EVT_BUTTON, self._on_eq_reset_clicked)
 
         self.eq_save_preset_button = wx.Button(
-            box_eq, label="&Salvar como predefinição..."
+            box_eq, label="Salvar como predefinição..."
         )
         _set_button_accessible_name(
             self.eq_save_preset_button, "Salvar equalização personalizada como predefinição"
@@ -2422,9 +2432,21 @@ class MainFrame(wx.Frame):
             wx.EVT_BUTTON, self._on_eq_save_preset_clicked
         )
 
+        self.eq_cancel_preset_button = wx.Button(
+            box_eq, label="Cancelar edição"
+        )
+        _set_button_accessible_name(
+            self.eq_cancel_preset_button, "Cancelar edição da predefinição"
+        )
+        self.eq_cancel_preset_button.Bind(
+            wx.EVT_BUTTON, self._on_eq_cancel_edit_clicked
+        )
+
         eq_box.Add(self.eq_checkbox, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
         eq_box.Add(self.eq_preset_label, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
         eq_box.Add(self.eq_preset_choice, 0, wx.ALL | wx.EXPAND, 8)
+        eq_box.Add(self.eq_edit_preset_button, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
         eq_box.Add(self.eq_delete_preset_button, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
         eq_box.Add(self.eq_highpass_checkbox, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
         eq_box.Add(self.eq_dehiss_checkbox, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
@@ -2434,6 +2456,7 @@ class MainFrame(wx.Frame):
         eq_box.Add(agudos_box, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 6)
         eq_box.Add(self.eq_reset_button, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
         eq_box.Add(self.eq_save_preset_button, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        eq_box.Add(self.eq_cancel_preset_button, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
         cleanup_root.Add(eq_box, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
 
         preset_name = self.preferences.eq_preset
@@ -2529,7 +2552,7 @@ class MainFrame(wx.Frame):
         spatial = wx.StaticBoxSizer(wx.VERTICAL, spatial_page, "Áudio espacial binaural")
         box_spatial = spatial.GetStaticBox()
         self.spatial_checkbox = EffectToggleButton(
-            box_spatial, label="Áudio &3D"
+            box_spatial, label="Áudio 3D"
         )
         self.spatial_checkbox.SetName("Áudio 3D")
         self.spatial_checkbox.SetValue(self.preferences.spatial_enabled)
@@ -2608,9 +2631,9 @@ class MainFrame(wx.Frame):
         spatial_root.Add(spatial, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
 
         self.soundboard_panel = SoundboardPanel(self.notebook, self)
-        self.notebook.AddPage(self.soundboard_panel, "Painel de efeitos")
+        self.notebook.AddPage(self.soundboard_panel, "Painel de efeitos (Ctrl+E)")
         self.recording_panel = RecordingPanel(self.notebook, self)
-        self.notebook.AddPage(self.recording_panel, "Gravar")
+        self.notebook.AddPage(self.recording_panel, "Gravar (Ctrl+G)")
         for page in pages:
             page.FitInside()
         root.Add(self.notebook, 1, wx.ALL | wx.EXPAND, 8)
@@ -2810,11 +2833,131 @@ class MainFrame(wx.Frame):
 
     def _on_navigation_key(self, event: wx.KeyEvent) -> None:
         key = event.GetKeyCode()
+        # Atalhos que só focam a caixa, sem ligar/desligar: Reverb
+        # (Alt+R), Modificador de voz (Ctrl+Shift+M), Roger beep
+        # (Ctrl+Shift+R) e Eco / Delay (Ctrl+Shift+O). Um atalho
+        # apertado sem querer não pode ligar/desligar um efeito e
+        # deixar quem está começando perdido no programa; quem quiser
+        # ligar/desligar aperta Espaço ou Enter na caixa já focada.
+        # Só o Alt+O (Ouvir retorno) continua ligando/desligando.
+        focus_only = {
+            getattr(self, "reverb_checkbox", None),
+            getattr(self, "voice_checkbox", None),
+            getattr(self, "roger_beep_checkbox", None),
+            getattr(self, "delay_checkbox", None),
+        }
+        focus_only.discard(None)
+        if key == wx.WXK_ESCAPE and getattr(self, "_editing_eq_preset", ""):
+            # Esc cancela a edição da predefinição, igual ao botão
+            # Cancelar edição: volta os ganhos salvos e o foco para
+            # a Predefinição. Fora da edição, o Esc não faz nada.
+            self._on_eq_cancel_edit_clicked(event)
+            return
         if event.ControlDown() and not event.AltDown() and key == wx.WXK_TAB:
             step = -1 if event.ShiftDown() else 1
             index = (self.notebook.GetSelection() + step) % self.notebook.GetPageCount()
             self.notebook.SetSelection(index)
             self.notebook.SetFocus()
+            return
+        if event.ControlDown() and not event.AltDown() and not event.ShiftDown():
+            # Ctrl+letra: ir direto para a guia. D = Dispositivos,
+            # V = Voz e efeitos, L = Limpeza da voz, A = Audio 3D,
+            # E = Painel de efeitos, G = Gravar. O Ctrl+Tab continua
+            # andando guia por guia; aqui o salto e direto.
+            tab_map = {
+                ord("D"): 0,
+                ord("V"): 1,
+                ord("L"): 2,
+                ord("A"): 3,
+                ord("E"): 4,
+                ord("G"): 5,
+            }
+            index = tab_map.get(key)
+            if index is not None:
+                focused = wx.Window.FindFocus()
+                if focused is not None and isinstance(
+                    focused, (wx.TextCtrl, wx.ComboBox)
+                ):
+                    # Nao roubar copiar/colar/selecionar de um campo
+                    # de texto: Ctrl+V cola e Ctrl+A seleciona tudo
+                    # no campo, sem trocar de guia.
+                    event.Skip()
+                    return
+                self.notebook.SetSelection(index)
+                self.notebook.SetFocus()
+                return
+        if event.ControlDown() and event.ShiftDown() and not event.AltDown():
+            # Ctrl+Shift: atalhos dos controles repetidos da guia Voz e
+            # efeitos. A letra e a mesma do oficial, so muda o Alt para
+            # Ctrl+Shift, e o Alt continua sendo o controle principal.
+            # Ctrl+Shift+E (Painel de efeitos) e Ctrl+Shift+0 (Parar
+            # todos) nao estao neste mapa e caem no Skip() abaixo.
+            if key == wx.WXK_TAB:
+                event.Skip()
+                return
+            focused = wx.Window.FindFocus()
+            if focused is not None and isinstance(
+                focused, (wx.TextCtrl, wx.ComboBox)
+            ):
+                # Nao roubar copiar/colar/selecionar de um campo de texto.
+                event.Skip()
+                return
+            recording = getattr(self, "recording_panel", None)
+            if recording is not None and self.notebook.GetCurrentPage() is recording:
+                # Na guia Gravacao, Ctrl+Shift usa a letra da Gravacao.
+                # M, N, P, I e R ja existem no mapa global abaixo
+                # (Modificador, Nivel de reverb, Preset de voz, Estilo
+                # e Roger beep), entao, sem essa checagem da guia, o
+                # atalho seria roubado, como acontecia com o Alt.
+                # F e Q sao livres e tambem estao no mapa global.
+                recording_ctrl_shift = {
+                    ord("F"): recording.format_choice,
+                    ord("Q"): recording.bitrate_choice,
+                    ord("M"): recording.mode_choice,
+                    ord("N"): recording.filename_ctrl,
+                    ord("P"): recording.folder_ctrl,
+                    ord("R"): recording.browse_folder_button,
+                    ord("I"): recording.record_button,
+                }
+                control = recording_ctrl_shift.get(key)
+                if control is not None:
+                    # So focar, sem ativar: Ctrl+Shift+I nao pode
+                    # comecar/parar uma gravacao sem querer, e o
+                    # botao Procurar so abre o dialogo com Espaco.
+                    self._focus_control(control)
+                    return
+            ctrl_shift = {
+                ord("M"): self.voice_checkbox,
+                ord("N"): self.reverb_level,
+                ord("P"): self.voice_preset_choice,
+                ord("T"): self.voice_pitch,
+                ord("C"): self.voice_compatibility,
+                ord("I"): self.creative_choice,
+                ord("U"): self.modulation_choice,
+                ord("B"): self.ambience_choice,
+                ord("S"): self.style_intensity,
+                ord("D"): self.modulation_intensity,
+                ord("A"): self.ambience_intensity,
+                ord("R"): self.roger_beep_checkbox,
+                ord("O"): self.delay_checkbox,
+                ord("L"): self.delay_level,
+            }
+            if recording is not None:
+                # F e Q nao colidem com nada no mapa global, entao
+                # funcionam de qualquer guia, como os outros atalhos.
+                ctrl_shift[ord("F")] = recording.format_choice
+                ctrl_shift[ord("Q")] = recording.bitrate_choice
+            control = ctrl_shift.get(key)
+            if control is not None:
+                self._focus_control(control)
+                if control in focus_only:
+                    return
+                if control.IsShown() and control.IsEnabled():
+                    if isinstance(control, EffectToggleButton):
+                        control.Activate()
+                    # Deslizantes e caixas de escolha: so focar.
+                return
+            event.Skip()
             return
         if event.AltDown() and not event.ControlDown() and not event.ShiftDown():
             shortcuts = {
@@ -2822,23 +2965,52 @@ class MainFrame(wx.Frame):
                 ord("S"): self.output_choice,
                 ord("O"): self.monitor_checkbox,
                 ord("T"): self.monitor_choice,
-                ord("E"): self.reverb_checkbox,
-                ord("R"): self.reverb_level,
-                ord("D"): self.cleanup_checklist,
-                ord("P"): self.spatial_checkbox,
+                ord("E"): self.eq_edit_preset_button,
+                ord("R"): self.reverb_checkbox,
+                ord("D"): self.eq_delete_preset_button,
+                ord("P"): self.eq_preset_choice,
                 ord("X"): self.spatial_x,
                 ord("Y"): self.spatial_y,
                 ord("Z"): self.spatial_z,
                 ord("U"): self.spatial_automatic,
                 ord("V"): self.spatial_speed,
+                ord("L"): self.eq_highpass_checkbox,
+                ord("H"): self.eq_dehiss_checkbox,
+                ord("I"): self.eq_preamp,
+                ord("G"): self.eq_low,
+                ord("N"): self.eq_clarity,
+                ord("K"): self.eq_mid,
+                ord("Q"): self.eq_presence,
+                ord("B"): self.eq_high,
             }
             control = shortcuts.get(key)
             if control is not None:
+                if key == ord("E") and not (control.IsShown() and control.IsEnabled()):
+                    # Editar escondido (nenhuma predefinição salva selecionada):
+                    # Alt+E volta para o Equalizador, sem ligar/desligar nada.
+                    eq_checkbox = getattr(self, "eq_checkbox", None)
+                    if eq_checkbox is not None:
+                        self._focus_control(eq_checkbox)
+                    return
                 self._focus_control(control)
-                if isinstance(control, EffectToggleButton):
-                    control.Activate()
-                elif control is getattr(self, "cleanup_checklist", None) and self.cleanup_checklist.GetCount() > 0:
-                    self.cleanup_checklist.SetSelection(0)
+                if control in focus_only:
+                    return
+                if control.IsShown() and control.IsEnabled():
+                    if isinstance(control, EffectToggleButton):
+                        control.Activate()
+                    elif isinstance(control, wx.CheckBox):
+                        # Caixa comum (Ouvir retorno): liga/desliga como o Reverb.
+                        control.SetValue(not control.GetValue())
+                        event = wx.CommandEvent(wx.EVT_CHECKBOX.typeId, control.GetId())
+                        event.SetEventObject(control)
+                        event.SetInt(int(control.GetValue()))
+                        control.GetEventHandler().ProcessEvent(event)
+                    elif isinstance(control, wx.Button):
+                        event = wx.CommandEvent(wx.EVT_BUTTON.typeId, control.GetId())
+                        event.SetEventObject(control)
+                        control.GetEventHandler().ProcessEvent(event)
+                    elif control is getattr(self, "cleanup_checklist", None) and self.cleanup_checklist.GetCount() > 0:
+                        self.cleanup_checklist.SetSelection(0)
                 return
             if key == ord("A"):
                 self._on_toggle(event)
@@ -3998,9 +4170,15 @@ class MainFrame(wx.Frame):
 
     def _current_pro_audio_settings(self) -> ProAudioSettings:
         preset_name = self.eq_preset_choice.GetStringSelection()
-        if preset_name in EQ_PRESETS:
+        is_editing = bool(
+            preset_name
+            and preset_name == getattr(self, "_editing_eq_preset", "")
+        )
+        if not is_editing and preset_name in EQ_PRESETS:
             preamp, hp, low, clarity, mid, presence, high = EQ_PRESETS[preset_name]
-        elif preset_name in getattr(self, "_custom_eq_presets", {}):
+        elif not is_editing and preset_name in getattr(
+            self, "_custom_eq_presets", {}
+        ):
             preamp, hp, low, clarity, mid, presence, high = self._custom_eq_presets[
                 preset_name
             ]
@@ -4287,6 +4465,12 @@ class MainFrame(wx.Frame):
         is_custom = eq_enabled and (preset_name == "Personalizado")
         is_saved_custom = eq_enabled and (preset_name in getattr(self, "_custom_eq_presets", {}))
 
+        is_editing = is_saved_custom and (
+            preset_name == getattr(self, "_editing_eq_preset", "")
+        )
+
+        show_controls = is_custom or is_editing
+
         preset_label = getattr(self, "eq_preset_label", None)
         eq_box = getattr(self, "eq_box", None)
         if preset_label is not None and preset_choice is not None and eq_box is not None:
@@ -4301,15 +4485,24 @@ class MainFrame(wx.Frame):
             eq_box.Show(delete_btn, is_saved_custom)
             delete_btn.Enable(is_saved_custom)
 
+        edit_btn = getattr(self, "eq_edit_preset_button", None)
+
+        if edit_btn is not None and eq_box is not None:
+            edit_btn.Show(is_saved_custom)
+
+            eq_box.Show(edit_btn, is_saved_custom)
+
+            edit_btn.Enable(is_saved_custom)
+
         highpass_checkbox = getattr(self, "eq_highpass_checkbox", None)
         if highpass_checkbox is not None and eq_box is not None:
-            highpass_checkbox.Show(is_custom)
-            eq_box.Show(highpass_checkbox, is_custom)
+            highpass_checkbox.Show(show_controls)
+            eq_box.Show(highpass_checkbox, show_controls)
 
         dehiss_checkbox = getattr(self, "eq_dehiss_checkbox", None)
         if dehiss_checkbox is not None and eq_box is not None:
-            dehiss_checkbox.Show(is_custom)
-            eq_box.Show(dehiss_checkbox, is_custom)
+            dehiss_checkbox.Show(show_controls)
+            eq_box.Show(dehiss_checkbox, show_controls)
 
         for box_attr, sizer_attr in (
             ("box_preamp", "preamp_box"),
@@ -4320,19 +4513,30 @@ class MainFrame(wx.Frame):
             box = getattr(self, box_attr, None)
             sizer = getattr(self, sizer_attr, None)
             if box is not None and sizer is not None and eq_box is not None:
-                box.Show(is_custom)
-                eq_box.Show(sizer, is_custom, recursive=True)
+                box.Show(show_controls)
+                eq_box.Show(sizer, show_controls, recursive=True)
 
         save_btn = getattr(self, "eq_save_preset_button", None)
         if save_btn is not None and eq_box is not None:
-            save_btn.Show(is_custom)
-            eq_box.Show(save_btn, is_custom)
-            save_btn.Enable(is_custom)
+            save_btn.SetLabel(
+                "Salvar alterações"
+                if show_controls and is_editing
+                else "Salvar como predefinição..."
+            )
+            save_btn.Show(show_controls)
+            eq_box.Show(save_btn, show_controls)
+            save_btn.Enable(show_controls)
 
         reset_btn = getattr(self, "eq_reset_button", None)
         if reset_btn is not None and eq_box is not None:
-            reset_btn.Show(is_custom)
-            eq_box.Show(reset_btn, is_custom)
+            reset_btn.Show(show_controls)
+            eq_box.Show(reset_btn, show_controls)
+
+        cancel_btn = getattr(self, "eq_cancel_preset_button", None)
+        if cancel_btn is not None and eq_box is not None:
+            cancel_btn.Show(show_controls and is_editing)
+            eq_box.Show(cancel_btn, show_controls and is_editing)
+            cancel_btn.Enable(show_controls and is_editing)
 
         if preset_choice is not None:
             preset_choice.Enable(eq_enabled)
@@ -4347,6 +4551,7 @@ class MainFrame(wx.Frame):
             getattr(self, "eq_high", None),
             save_btn,
             reset_btn,
+            cancel_btn,
         ):
             if control is not None:
                 control.Enable(eq_enabled)
@@ -4395,6 +4600,11 @@ class MainFrame(wx.Frame):
 
     def _on_eq_preset_changed(self, _event: wx.Event) -> None:
         preset_name = self.eq_preset_choice.GetStringSelection()
+
+        if getattr(self, "_editing_eq_preset", "") and preset_name != getattr(
+            self, "_editing_eq_preset", ""
+        ):
+            self._editing_eq_preset = ""
         if preset_name in EQ_PRESETS:
             preamp, hp, low, clarity, mid, presence, high = EQ_PRESETS[preset_name]
             self._setting_preset = True
@@ -4513,7 +4723,8 @@ class MainFrame(wx.Frame):
     def _on_eq_slider_changed(self, _slider: wx.Slider) -> None:
         self._update_eq_slider_labels()
         if not getattr(self, "_setting_preset", False):
-            self.eq_preset_choice.SetStringSelection("Personalizado")
+            if not getattr(self, "_editing_eq_preset", ""):
+                self.eq_preset_choice.SetStringSelection("Personalizado")
             self._update_eq_controls_enabled()
         self._apply_pro_audio_settings(save=False)
         if hasattr(self, "_eq_save_timer") and self._eq_save_timer is not None:
@@ -4521,6 +4732,8 @@ class MainFrame(wx.Frame):
         self._eq_save_timer = wx.CallLater(300, self._save_preferences)
 
     def _on_eq_reset_clicked(self, _event: wx.Event) -> None:
+        self._editing_eq_preset = ""
+
         self._setting_preset = True
         try:
             self.eq_highpass_checkbox.SetValue(False)
@@ -4541,45 +4754,114 @@ class MainFrame(wx.Frame):
             self.eq_preset_choice.SetFocus()
         self.SetStatusText("Equalização restaurada para o padrão plano (0 dB).")
 
+    def _on_eq_edit_preset_clicked(self, _event: wx.Event) -> None:
+        name = self.eq_preset_choice.GetStringSelection()
+
+        if not name or name not in getattr(self, "_custom_eq_presets", {}):
+            return
+
+        self._editing_eq_preset = name
+
+        self._update_eq_controls_enabled()
+
+        self.SetStatusText(
+            f"Editando a predefinição {name}. Altere os ganhos e toque em "
+            "Salvar alterações para guardar por cima do mesmo nome."
+        )
+
+        if getattr(self, "eq_preamp", None) is not None:
+            self.eq_preamp.SetFocus()
+
+    def _on_eq_cancel_edit_clicked(self, _event: wx.Event) -> None:
+        name = getattr(self, "_editing_eq_preset", "")
+        if not name or name not in getattr(self, "_custom_eq_presets", {}):
+            self._editing_eq_preset = ""
+            self._update_eq_controls_enabled()
+            if getattr(self, "eq_preset_choice", None) is not None:
+                self._focus_control(self.eq_preset_choice)
+            return
+
+        # Volta os ganhos para os valores salvos da predefinição, sem
+        # salvar nada: o anti-chiado não faz parte da predefinição
+        # salva (é uma preferência à parte), por isso fica como está.
+        preamp, hp, low, clarity, mid, presence, high = (
+            self._custom_eq_presets[name]
+        )
+        self._setting_preset = True
+        try:
+            self.eq_highpass_checkbox.SetValue(hp)
+            self.eq_preamp.SetValue(int(round(preamp)))
+            self.eq_low.SetValue(int(round(low)))
+            self.eq_clarity.SetValue(int(round(clarity)))
+            self.eq_mid.SetValue(int(round(mid)))
+            self.eq_presence.SetValue(int(round(presence)))
+            self.eq_high.SetValue(int(round(high)))
+            self._update_eq_slider_labels()
+        finally:
+            self._setting_preset = False
+
+        self._editing_eq_preset = ""
+        self._update_eq_controls_enabled()
+        self._apply_pro_audio_settings()
+        self.SetStatusText(
+            f"Edição da predefinição '{name}' cancelada. "
+            "Nenhuma alteração foi salva."
+        )
+        if getattr(self, "eq_preset_choice", None) is not None:
+            self._focus_control(self.eq_preset_choice)
+
     def _on_eq_save_preset_clicked(self, _event: wx.Event) -> None:
-        with wx.TextEntryDialog(
-            self,
-            "Digite um nome para a nova predefinição de equalização:",
-            "Salvar Predefinição de Equalização",
-        ) as dlg:
-            if dlg.ShowModal() != wx.ID_OK:
-                return
-            name = dlg.GetValue().strip()
-
-        if not name:
-            wx.MessageBox(
-                "O nome da predefinição não pode ficar em branco.",
-                "Nome inválido",
-                wx.OK | wx.ICON_WARNING,
+        editing_name = getattr(self, "_editing_eq_preset", "")
+        if editing_name and editing_name in getattr(
+            self, "_custom_eq_presets", {}
+        ):
+            # Editando uma predefinição salva: guarda por cima do mesmo
+            # nome, sem pedir o nome de novo.
+            name = editing_name
+        else:
+            with wx.TextEntryDialog(
                 self,
-            )
-            return
+                "Digite um nome para a nova predefinição de equalização:",
+                "Salvar Predefinição de Equalização",
+                value=editing_name,
+            ) as dlg:
+                if dlg.ShowModal() != wx.ID_OK:
+                    return
+                name = dlg.GetValue().strip()
 
-        if name in _FACTORY_EQ_PRESETS or name == "Personalizado" or name in EQ_PRESETS:
-            wx.MessageBox(
-                f"O nome '{name}' é reservado pelo sistema e não pode ser sobrescrito. Escolha outro nome.",
-                "Nome reservado",
-                wx.OK | wx.ICON_WARNING,
-                self,
-            )
-            return
-
-        if name in self._custom_eq_presets:
-            if (
+            if not name:
                 wx.MessageBox(
-                    f"Já existe uma predefinição com o nome '{name}'. Deseja substituí-la?",
-                    "Confirmar substituição",
-                    wx.YES_NO | wx.ICON_QUESTION,
+                    "O nome da predefinição não pode ficar em branco.",
+                    "Nome inválido",
+                    wx.OK | wx.ICON_WARNING,
                     self,
                 )
-                != wx.YES
-            ):
                 return
+
+            if (
+                name in _FACTORY_EQ_PRESETS
+                or name == "Personalizado"
+                or name in EQ_PRESETS
+            ):
+                wx.MessageBox(
+                    f"O nome '{name}' é reservado pelo sistema e não pode ser sobrescrito. Escolha outro nome.",
+                    "Nome reservado",
+                    wx.OK | wx.ICON_WARNING,
+                    self,
+                )
+                return
+
+            if name in self._custom_eq_presets:
+                if (
+                    wx.MessageBox(
+                        f"Já existe uma predefinição com o nome '{name}'. Deseja substituí-la?",
+                        "Confirmar substituição",
+                        wx.YES_NO | wx.ICON_QUESTION,
+                        self,
+                    )
+                    != wx.YES
+                ):
+                    return
 
         hp = self.eq_highpass_checkbox.GetValue()
         preamp = float(self.eq_preamp.GetValue())
@@ -4595,6 +4877,11 @@ class MainFrame(wx.Frame):
         self._apply_pro_audio_settings()
         self._save_preferences()
         self.SetStatusText(f"Predefinição de equalização '{name}' salva com sucesso.")
+
+        self._editing_eq_preset = ""
+
+        self._update_eq_controls_enabled()
+
         if getattr(self, "eq_preset_choice", None) is not None:
             self.eq_preset_choice.SetFocus()
 

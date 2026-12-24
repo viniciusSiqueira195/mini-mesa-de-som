@@ -463,17 +463,53 @@ Essa preferência fica desligada inicialmente.
 
 - `Ctrl+Tab`: próxima guia.
 - `Ctrl+Shift+Tab`: guia anterior.
+- `Ctrl+D`: ir direto para a guia Dispositivos.
+- `Ctrl+V`: ir direto para a guia Voz e efeitos.
+- `Ctrl+L`: ir direto para a guia Limpeza da voz.
+- `Ctrl+A`: ir direto para a guia Áudio 3D.
+- `Ctrl+E`: ir direto para a guia Painel de efeitos.
+- `Ctrl+G`: ir direto para a guia Gravar.
 - `Alt+M`: escolher o microfone.
 - `Alt+S`: escolher a saída virtual.
-- `Alt+O`: ativar ou desativar o retorno experimental.
+- `Alt+O`: ativar ou desativar o retorno.
 - `Alt+T`: escolher o dispositivo de retorno.
-- `Alt+E`: ativar ou desativar o reverb.
-- `Alt+R`: ajustar o nível de reverb.
-- `Alt+D`: ativar ou desativar a redução de ruído.
-- `Alt+P`: ativar ou desativar o áudio espacial.
+- `Alt+E`: editar a predefinição de equalização selecionada. Sem predefinição salva selecionada, vai para o Equalizador.
+- `Alt+R`: ir para o Reverb. Só foca, não liga nem desliga; use Espaço ou Enter na caixa para ligar ou desligar.
+- `Alt+D`: excluir a predefinição de equalização selecionada.
+- `Alt+P`: escolher a predefinição de equalização.
 - `Alt+X`, `Alt+Y` e `Alt+Z`: ajustar as coordenadas espaciais.
 - `Alt+U`: ativar ou desativar o movimento automático.
 - `Alt+V`: ajustar a velocidade do movimento espacial.
+- `Alt+L`: ativar ou desativar o filtro passa-alta do equalizador.
+- `Alt+H`: ativar ou desativar o anti-chiado do equalizador.
+- `Alt+I`: ajustar a pré-amplificação do equalizador.
+- `Alt+G`: ajustar os graves do equalizador.
+- `Alt+N`: ajustar a clareza do equalizador.
+- `Alt+K`: ajustar a proximidade do equalizador.
+- `Alt+Q`: ajustar a articulação do equalizador.
+- `Alt+B`: ajustar o brilho do equalizador.
+- `Esc`: cancelar a edição da predefinição, sem salvar.
+- `Ctrl+Shift+M`: ir para o Modificador de voz. Só foca, não liga nem desliga.
+- `Ctrl+Shift+N`: ajustar o nível de reverb.
+- `Ctrl+Shift+P`: escolher o preset de voz.
+- `Ctrl+Shift+T`: ajustar o tom da voz.
+- `Ctrl+Shift+C`: ativar ou desativar o modo de compatibilidade.
+- `Ctrl+Shift+I`: escolher o estilo de voz especial.
+- `Ctrl+Shift+U`: escolher a modulação.
+- `Ctrl+Shift+B`: escolher o ambiente.
+- `Ctrl+Shift+S`: ajustar a intensidade do estilo.
+- `Ctrl+Shift+D`: ajustar a intensidade da modulação.
+- `Ctrl+Shift+A`: ajustar a intensidade do ambiente.
+- `Ctrl+Shift+R`: ir para o Roger beep. Só foca, não liga nem desliga.
+- `Ctrl+Shift+O`: ir para o Eco / Delay. Só foca, não liga nem desliga.
+- `Ctrl+Shift+L`: ajustar o nível do eco.
+- `Ctrl+Shift+F`: escolher o formato de áudio da gravação.
+- `Ctrl+Shift+Q`: escolher a qualidade da gravação.
+- `Ctrl+Shift+M`: escolher o modo de captura da gravação.
+- `Ctrl+Shift+N`: digitar o nome do arquivo da gravação.
+- `Ctrl+Shift+P`: digitar a pasta de destino da gravação.
+- `Ctrl+Shift+R`: procurar a pasta de destino da gravação.
+- `Ctrl+Shift+I`: ir para o botão Iniciar gravação. Só foca, não começa a gravar.
 - `Ctrl+Shift+E`: acessar o Painel de efeitos e escolher a página.
 - `Aplicações` ou `Shift+F10` na lista: abrir as ações do efeito selecionado.
 - `Alt+1` a `Alt+9` e `Alt+0`: selecionar as páginas 1 a 10.
@@ -485,10 +521,17 @@ Essa preferência fica desligada inicialmente.
 - `F1`: abrir a ajuda acessível com apresentação, atalhos e créditos.
 - `F2`, `F3` e `F4`: reproduzir os efeitos nas posições 1, 2 e 3.
 - `F6`: adicionar um arquivo ao Painel de efeitos.
+- `F8`: iniciar ou parar a gravação.
 - `Alt+J`, depois `A`: abrir Ajuda e verificar atualizações.
 
 Quando os atalhos globais estiverem ligados, os atalhos numéricos configurados
 continuam ativos enquanto outro aplicativo estiver em foco.
+
+Quando o foco estiver num campo de texto, como Buscar efeito, Nome do arquivo
+ou Pasta de destino, `Ctrl+V` cola e `Ctrl+A` seleciona todo o texto do campo,
+sem trocar de guia. As letras repetidas entre guias valem na guia que está
+aberta: por exemplo, `Ctrl+Shift+M` é o Modificador de voz na guia Voz e
+efeitos e o Modo de captura na guia Gravar.
 
 Na ajuda aberta por `F1`, leitores de tela podem usar `H` e `Shift+H` para
 navegar entre os cabeçalhos, ou as teclas `1` a `6` para navegar por nível. O
